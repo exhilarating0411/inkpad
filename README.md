@@ -98,7 +98,8 @@ npm run desktop:package  # make the installer in release/
 
 | Key | Action |
 |---|---|
-| V / P / H / E / T | Select / Pen / Highlighter / Eraser / Text |
+| Alt+1 … Alt+5 (⌥ on Mac/iPad) | Select / Pen / Highlighter / Eraser / Text, also while typing in a text box |
+| V / P / H / E / T | Select / Pen / Highlighter / Eraser / Text (not inside a text box) |
 | Ctrl/⌘+Z, Ctrl/⌘+Shift+Z | Undo / Redo |
 | Ctrl/⌘+C, X, V, D | Copy / Cut / Paste / Duplicate |
 | Arrow keys (Shift: 10×) | Nudge the selection |
