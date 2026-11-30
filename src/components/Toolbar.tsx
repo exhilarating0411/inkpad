@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type { Tool } from '../store/types'
 import type { CanvasApi, InkSettings } from '../canvas/Canvas'
 import { Icons } from './icons'
@@ -8,6 +8,22 @@ import PaperMenu from './PaperMenu'
 
 export const PEN_COLORS = [INK, '#2563eb', '#dc2626', '#16a34a', '#7c3aed', '#ea580c']
 export const HL_COLORS = ['#facc15', '#4ade80', '#38bdf8', '#f472b6', '#fb923c']
+/** the colours always on the toolbar; the others are one tap away under the rainbow button */
+const PEN_QUICK = [INK, '#dc2626', '#2563eb']
+const HL_QUICK = ['#facc15', '#4ade80', '#38bdf8']
+const COLOR_NAMES: Record<string, string> = {
+  [INK]: 'Black',
+  '#2563eb': 'Blue',
+  '#dc2626': 'Red',
+  '#16a34a': 'Green',
+  '#7c3aed': 'Purple',
+  '#ea580c': 'Orange',
+  '#facc15': 'Yellow',
+  '#4ade80': 'Green',
+  '#38bdf8': 'Blue',
+  '#f472b6': 'Pink',
+  '#fb923c': 'Orange',
+}
 export const PEN_SIZES = [1, 1.5, 2, 4, 7]
 const PEN_SIZE_NAMES = ['Extra fine', 'Fine', 'Thin', 'Medium', 'Thick']
 const HL_SIZE_NAMES = ['Thin', 'Medium', 'Thick']
@@ -38,13 +54,78 @@ interface Props {
   showFingerToggle: boolean
 }
 
-const TOOLS: { id: Tool; label: string; key: string }[] = [
+/** In this order Alt+1 … Alt+5 pick them (see Canvas.tsx); the letters work outside text boxes. */
+export const TOOLS: { id: Tool; label: string; key: string }[] = [
   { id: 'select', label: 'Select & move', key: 'V' },
   { id: 'pen', label: 'Pen', key: 'P' },
   { id: 'highlighter', label: 'Highlighter', key: 'H' },
   { id: 'eraser', label: 'Eraser', key: 'E' },
   { id: 'text', label: 'Text', key: 'T' },
 ]
+const ALT = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌥' : 'Alt+'
+
+/** one row of swatches in the colour panel */
+const pickerWidth = (n: number) => n * 38 + 26
+
+/**
+ * A few common colours plus a rainbow button with all of them, so the toolbar
+ * stays on one line on a tablet. A colour picked from the panel that is not one
+ * of the common ones shows next to them while it is in use.
+ */
+function ColorPicker({ colors, quick, value, label, onPick, keepTextFocus }: {
+  colors: string[]
+  quick: string[]
+  value: string
+  label: string
+  onPick(c: string): void
+  keepTextFocus?: boolean
+}) {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null)
+  const width = pickerWidth(colors.length)
+  const focus = keepTextFocus ? keepFocus : {}
+  const shown = quick.includes(value) || !colors.includes(value) ? quick : [...quick, value]
+  const name = (c: string) => COLOR_NAMES[c] ?? c
+  const swatch = (c: string, close: boolean) => (
+    <button
+      key={c}
+      {...focus}
+      className={'swatch' + (value === c ? ' active' : '')}
+      style={{ ['--c' as string]: inkColor(c) }}
+      title={name(c)}
+      aria-label={`${label} ${name(c)}`}
+      aria-pressed={value === c}
+      onClick={() => {
+        onPick(c)
+        if (close) setAt(null)
+      }}
+    />
+  )
+  return (
+    <>
+      {shown.map((c) => swatch(c, false))}
+      <button
+        {...focus}
+        className={'swatch more-colors' + (at ? ' open' : '')}
+        title="More colours"
+        aria-label={`More ${label.toLowerCase()}s`}
+        aria-expanded={!!at}
+        onClick={(e) => {
+          if (at) return setAt(null)
+          const r = e.currentTarget.getBoundingClientRect()
+          setAt({ x: Math.max(8, Math.min(r.left - width / 2 + r.width / 2, window.innerWidth - width - 8)), y: r.bottom + 6 })
+        }}
+      />
+      {at && (
+        <>
+          <div className="menu-scrim" {...focus} onClick={() => setAt(null)} />
+          <div className="paper-menu color-menu" style={{ left: at.x, top: at.y, width }} role="dialog" aria-label={label}>
+            {colors.map((c) => swatch(c, true))}
+          </div>
+        </>
+      )}
+    </>
+  )
+}
 
 export default function Toolbar({ tool, onTool, ink, onInk, api, zoom, paper, onPaper, selectionCount, textActive, showFingerToggle }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
@@ -59,7 +140,7 @@ export default function Toolbar({ tool, onTool, ink, onInk, api, zoom, paper, on
           <button
             key={t.id}
             className={'tbtn' + (tool === t.id ? ' active' : '')}
-            title={`${t.label} (${t.key})`}
+            title={`${t.label} (${t.key} · ${ALT}${TOOLS.indexOf(t) + 1})`}
             aria-label={t.label}
             onClick={() => onTool(t.id)}
           >
@@ -68,17 +149,26 @@ export default function Toolbar({ tool, onTool, ink, onInk, api, zoom, paper, on
         ))}
       </div>
 
+      {/* right after the tools, so on a narrow screen it is not what wraps to a second row */}
+      <div className="group">
+        <button className="tbtn" title="Undo (Ctrl/⌘+Z)" aria-label="Undo" onClick={() => api.current?.undo()}>
+          {Icons.undo}
+        </button>
+        <button className="tbtn" title="Redo (Ctrl/⌘+Shift+Z)" aria-label="Redo" onClick={() => api.current?.redo()}>
+          {Icons.redo}
+        </button>
+      </div>
+
       {showInk && (
         <div className="group">
-          {(isHl ? HL_COLORS : PEN_COLORS).map((c) => (
-            <button
-              key={c}
-              className={'swatch' + ((isHl ? ink.hlColor : ink.penColor) === c ? ' active' : '')}
-              style={{ ['--c' as string]: inkColor(c) }}
-              aria-label={`Colour ${c}`}
-              onClick={() => onInk(isHl ? { hlColor: c } : { penColor: c })}
-            />
-          ))}
+          <ColorPicker
+            key={tool}
+            colors={isHl ? HL_COLORS : PEN_COLORS}
+            quick={isHl ? HL_QUICK : PEN_QUICK}
+            value={isHl ? ink.hlColor : ink.penColor}
+            label="Colour"
+            onPick={(c) => onInk(isHl ? { hlColor: c } : { penColor: c })}
+          />
           <span className="sep" />
           {(isHl ? HL_SIZES : PEN_SIZES).map((s, i) => (
             <button
@@ -96,19 +186,17 @@ export default function Toolbar({ tool, onTool, ink, onInk, api, zoom, paper, on
 
       {showText && (
         <div className="group" aria-label="Text style">
-          {PEN_COLORS.map((c) => (
-            <button
-              key={c}
-              {...keepFocus}
-              className={'swatch' + (ink.textColor === c ? ' active' : '')}
-              style={{ ['--c' as string]: inkColor(c) }}
-              aria-label={`Text colour ${c}`}
-              onClick={() => {
-                onInk({ textColor: c })
-                api.current?.styleText({ color: c })
-              }}
-            />
-          ))}
+          <ColorPicker
+            colors={PEN_COLORS}
+            quick={PEN_QUICK}
+            value={ink.textColor}
+            label="Text colour"
+            keepTextFocus
+            onPick={(c) => {
+              onInk({ textColor: c })
+              api.current?.styleText({ color: c })
+            }}
+          />
           <span className="sep" />
           {TEXT_SIZES.map((s, i) => (
             <button
@@ -156,15 +244,6 @@ export default function Toolbar({ tool, onTool, ink, onInk, api, zoom, paper, on
             if (files.length) api.current?.insertImages(files)
           }}
         />
-      </div>
-
-      <div className="group">
-        <button className="tbtn" title="Undo (Ctrl/⌘+Z)" aria-label="Undo" onClick={() => api.current?.undo()}>
-          {Icons.undo}
-        </button>
-        <button className="tbtn" title="Redo (Ctrl/⌘+Shift+Z)" aria-label="Redo" onClick={() => api.current?.redo()}>
-          {Icons.redo}
-        </button>
       </div>
 
       {showFingerToggle && (

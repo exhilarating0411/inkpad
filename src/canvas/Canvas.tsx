@@ -133,6 +133,11 @@ function withPrediction(points: number[], times: number[], ms: number): number[]
  * at every zoom, at 200 000 it is slow again.
  */
 const INK_AREA = 100_000
+/** Width of a new text box: as wide as fits on screen up to MAX, never narrower than MIN. */
+const TEXT_MIN_W = 360
+const TEXT_MAX_W = 640
+/** the toolbar buttons in order; Alt/⌥+1…5 picks them */
+const TOOL_ORDER: Tool[] = ['select', 'pen', 'highlighter', 'eraser', 'text']
 
 function isTextInput(el: Element | null) {
   return !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' || (el as HTMLElement).isContentEditable)
@@ -331,15 +336,20 @@ export default function Canvas(props: Props) {
       for (const id of ids) page.elements.delete(id)
     })
 
-  const createText = (wx: number, wy: number, text = '') => {
+  /** A new text box at this point, or centred on it (pasted text). */
+  const createText = (wx: number, wy: number, text = '', centred = false) => {
     const { textColor, textSize } = propsRef.current.ink
+    const view = viewRect()
+    const margin = 24 / vpRef.current.scale
+    const room = centred ? view.w - 2 * margin : view.x + view.w - margin - wx
+    const w = Math.round(Math.max(TEXT_MIN_W, Math.min(TEXT_MAX_W, room)))
     const el: TextElement = {
       id: nanoid(12),
       type: 'text',
       z: nextZ(),
-      x: wx,
+      x: centred ? wx - w / 2 : wx,
       y: wy - textSize * 0.8,
-      w: 360,
+      w,
       text,
       fontSize: textSize,
       color: textColor,
@@ -407,7 +417,7 @@ export default function Canvas(props: Props) {
     const text = data.getData('text/plain')
     if (text.trim()) {
       const c = viewportCenterWorld()
-      createText(c.x - 180, c.y, text)
+      createText(c.x, c.y, text, true)
       return true
     }
     return pasteLocalClip()
@@ -446,7 +456,7 @@ export default function Canvas(props: Props) {
       if (images.length) await insertImages(images)
       else if (text.trim()) {
         const c = viewportCenterWorld()
-        createText(c.x - 180, c.y, text)
+        createText(c.x, c.y, text, true)
       } else if (!pasteLocalClip()) alert('The clipboard is empty.')
     } catch (err) {
       // refused (e.g. the Paste bubble was dismissed): the device's own copy, or the paste box
@@ -1014,6 +1024,16 @@ export default function Canvas(props: Props) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      // Alt/⌥+1…5 picks a tool, also while typing in a text box (by key position: ⌥1 types ¡ on a Mac)
+      const digit = /^Digit([1-5])$/.exec(e.code)
+      if (digit && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        e.preventDefault()
+        const next = TOOL_ORDER[Number(digit[1]) - 1]
+        const active = document.activeElement as HTMLElement | null
+        if (next !== 'text' && next !== 'select' && active && rootRef.current?.contains(active)) active.blur()
+        propsRef.current.onToolChange(next)
+        return
+      }
       if (isTextInput(document.activeElement)) {
         if (e.key === 'Escape') (document.activeElement as HTMLElement).blur()
         return
