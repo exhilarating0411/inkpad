@@ -50,6 +50,7 @@
   "main": "electron/main.cjs",
   "description": "NeatNotes: notes with handwriting, typing and pictures",
   "author": "exhilarating0411",
+  "license": "MIT",
   "build": {
     "appId": "io.github.exhilarating0411.neatnotes",
     "productName": "NeatNotes",

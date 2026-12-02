@@ -113,3 +113,7 @@ npm run desktop:package  # make the installer in release/
 2. ✅ Markdown documents
 3. ✅ Sync between devices through a private GitHub repository, with the app hosted on GitHub Pages
 4. ✅ Windows app that keeps the notes in a folder of files
+
+## License
+
+NeatNotes is free and open source under the [MIT License](LICENSE).
