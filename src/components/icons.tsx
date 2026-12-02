@@ -48,6 +48,12 @@ export const Icons = {
       <path d="M21 16l-5-5-9 9" />
     </Svg>
   ),
+  table: (
+    <Svg>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 9.5h18M3 14.8h18M9 9.5V20M15 9.5V20" />
+    </Svg>
+  ),
   paste: (
     <Svg>
       <rect x="6" y="4" width="12" height="17" rx="2" />

@@ -11,6 +11,7 @@ A small OneNote-style notes app that runs in the browser and installs as an app 
 - **Tool shortcuts**: **Alt+1 … Alt+5** (⌥1 … ⌥5 on Mac/iPad) pick Select, Pen, Highlighter, Eraser and Text in toolbar order, also while typing in a text box. Outside a text box V, P, H, E and T work too.
 - **Colours**: the toolbar shows black (white on dark paper), red and blue for the pen and text, and yellow, green and blue for the highlighter; the rainbow button opens all colours.
 - **Text boxes**: pick the **T** tool and click anywhere to type. A new box is as wide as fits on screen (up to 640 px). Drag the grey bar on top to move a box. Pick a colour and size (small, medium or large) for each box.
+- **Tables**: the table button puts a 3 × 3 table in the middle of the screen, with the cursor in its first cell. The first row is the header (bold, shaded). **Tab** / **Shift+Tab** go to the next / previous cell, Tab in the last cell adds a row, and ↑ / ↓ at the start / end of a cell go to the cell above / below. While a cell has the cursor, the bar above the table inserts rows above or below and columns left or right, or deletes the row or column. Drag a column border to make it wider or narrower, the grey bar on top to move the table, and its corner handle (Select tool) to make the whole table wider or narrower. The text colour and size buttons work on tables too. Copying a table also gives tab-separated text, so it pastes into Excel or Numbers as cells; pasting cells copied from a spreadsheet makes a new table. Each cell is saved and synced on its own, so editing different cells on two devices keeps both. Older app versions cannot show tables: update every device first.
 - **Images**: paste (Ctrl/⌘+V or the clipboard button), insert from file or photos, or drag and drop. Move and resize them freely.
   The paste button reads the clipboard directly (Safari shows a small **Paste** bubble to tap). Only if that is refused, it opens a "Paste here" box: tap it and choose Paste.
 - **Select tool**: draw a loop around handwriting to select it (a lasso; a straight drag selects a rectangle instead), or tap a line, picture or text box. Drag inside the selection to move it. Drag the round handle at its bottom-right corner to make it bigger or smaller: handwriting keeps its shape and its lines get thicker or thinner with it, typed text changes size too (undo with Ctrl/⌘+Z). A single picture or text box keeps its own handle (a text box then only gets wider or narrower and rewraps).
@@ -29,7 +30,7 @@ Like OneNote: **notebooks → sections → pages → sub-pages**.
 - **Pages** of the open section are listed on the left; the ▯ button at the top left hides the list while writing. On narrow screens the list slides over the page.
 - **Sub-pages**, up to 3 levels. ▾ / ▸ collapses and expands a page's sub-pages (remembered on each device). Drag the ≡ handle up/down to reorder, sideways to nest or un-nest, or onto a section tab to move the page there. The ⋯ menu also has **Add sub-page**, **Make sub-page**, **Promote** and **Move to section…**.
 - Deleting a page keeps its sub-pages (they move up one level). Deleting a section or notebook deletes its pages.
-- **Search** (🔍 or Ctrl/⌘+K) looks in the open notebook; one tap widens it to all notebooks. It finds titles, typed text boxes and documents (not handwriting). With an empty search box it shows the recently edited pages.
+- **Search** (🔍 or Ctrl/⌘+K) looks in the open notebook; one tap widens it to all notebooks. It finds titles, typed text boxes, tables and documents (not handwriting). With an empty search box it shows the recently edited pages.
 - Older data with folders is converted automatically: each top-level folder becomes a section, a sub-folder becomes a page with its pages as sub-pages, and pages outside folders go to an “Unsorted” section.
 
 ## Export to PDF
@@ -39,7 +40,7 @@ Export a page (with its sub-pages), a section or a whole notebook from its menu.
 - Handwriting stays sharp vector ink; each handwriting page becomes one PDF page as big as its content, so nothing is cut.
 - Documents are laid out like the preview (formulas, tables, pictures) on A4 pages, broken between paragraphs.
 - Bookmarks follow notebook → section → page → sub-page.
-- Typed text and documents are embedded as high-resolution images, so any language works but the text cannot be selected in the PDF.
+- Typed text, tables and documents are embedded as high-resolution images, so any language works but the text cannot be selected in the PDF.
 
 ## Documents (phase 2)
 

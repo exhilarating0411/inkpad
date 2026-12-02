@@ -1,6 +1,7 @@
 import type * as Y from 'yjs'
 import type { CanvasElement, PageMeta } from './types'
 import { pagesMap, peekOpenPage, withStoredPage } from './workspace'
+import { tableGrid } from '../canvas/table'
 
 export interface SearchResult {
   page: PageMeta
@@ -17,7 +18,11 @@ export const forgetPageText = (id: string) => void cache.delete(id)
 function textOf(doc: Y.Doc, kind: PageMeta['kind']): string {
   if (kind === 'markdown') return doc.getText('markdown').toString()
   const out: string[] = []
-  for (const el of doc.getMap<CanvasElement>('elements').values()) if (el.type === 'text') out.push(el.text)
+  const cells = doc.getMap<string>('cells')
+  for (const el of doc.getMap<CanvasElement>('elements').values()) {
+    if (el.type === 'text') out.push(el.text)
+    else if (el.type === 'table') out.push(...tableGrid(el, cells).map((row) => row.join(' ')))
+  }
   return out.join('\n')
 }
 

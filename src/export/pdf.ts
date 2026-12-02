@@ -16,7 +16,7 @@
 import * as Y from 'yjs'
 import { PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRef, rgb, type PDFPage } from 'pdf-lib'
 import { createContext, destroyContext, domToCanvas } from 'modern-screenshot'
-import type { CanvasElement, ImageElement, PageMeta, StrokeElement, TextElement } from '../store/types'
+import type { CanvasElement, ImageElement, PageMeta, StrokeElement, TableElement, TextElement } from '../store/types'
 import { pagesMap, withStoredPage } from '../store/workspace'
 import { getImageBlob, imageUrl } from '../store/images'
 import { strokeOptions, strokePathExplicit } from '../canvas/ink'
@@ -25,6 +25,7 @@ import { PATTERN_GAP, paperLight, paperOf } from '../paper'
 import { renderMarkdown } from '../markdown/render'
 import { exportPages, type ExportNode, type ExportRequest } from './plan'
 import { TB, layoutText, type TextLayout } from './text'
+import { TABLE, drawTable, layoutTable, tableGrid, withCells, type TableLayout } from '../canvas/table'
 
 export interface Progress {
   done: number
@@ -57,7 +58,10 @@ export async function exportPdf(req: ExportRequest, onProgress: (p: Progress) =>
     firstPdfPage.set(meta.id, pdf.getPageCount())
     await withPageDoc(meta, async (doc) => {
       if (meta.kind === 'markdown') await addDocument(pdf, meta, doc.getText('markdown').toString(), cancelled)
-      else await addCanvas(pdf, meta, [...doc.getMap<CanvasElement>('elements').values()])
+      else {
+        const cells = doc.getMap<string>('cells')
+        await addCanvas(pdf, meta, [...doc.getMap<CanvasElement>('elements').values()].map((el) => withCells(el, cells)))
+      }
     })
   }
   if (pdf.getPageCount() === 0) pdf.addPage([A4.w, A4.h])
@@ -98,6 +102,18 @@ async function textPng(layout: TextLayout, width: number, colourHex: string, sca
   return canvasBytes(c, 'image/png')
 }
 
+/** Draws a table (grid, header shading and text) into a transparent PNG; scale = image pixels per world pixel. */
+async function tablePng(el: TableElement, layout: TableLayout, colourHex: string, paper: string, scale: number): Promise<Uint8Array> {
+  const s = Math.min(scale, 8000 / Math.max(layout.width, 1), 8000 / Math.max(layout.height, 1))
+  const c = document.createElement('canvas')
+  c.width = Math.max(1, Math.ceil(layout.width * s))
+  c.height = Math.max(1, Math.ceil(layout.height * s))
+  const ctx = c.getContext('2d')!
+  ctx.scale(s, s)
+  drawTable(ctx, el, layout, 0, 0, colourHex, paper)
+  return canvasBytes(c, 'image/png')
+}
+
 async function canvasBytes(c: HTMLCanvasElement, type: string, quality?: number): Promise<Uint8Array> {
   const blob = await new Promise<Blob | null>((resolve) => c.toBlob(resolve, type, quality))
   if (!blob) throw new Error('Could not create an image (the page may be too large).')
@@ -127,6 +143,8 @@ async function addCanvas(pdf: PDFDocument, meta: PageMeta, elements: CanvasEleme
   const strokes = sorted.filter((e): e is StrokeElement => e.type === 'stroke')
   const texts = sorted.filter((e): e is TextElement => e.type === 'text' && e.text.trim() !== '')
   const images = sorted.filter((e): e is ImageElement => e.type === 'image')
+  const tables = sorted.filter((e): e is TableElement => e.type === 'table')
+  const tableLayouts = new Map(tables.map((t) => [t.id, layoutTable(t, tableGrid(t, t.cells ?? {}))]))
 
   const layouts = new Map(texts.map((t) => [t.id, layoutText(t.text, t.fontSize, Math.max(10, t.w - TB.sides))]))
   // content bounds in world pixels
@@ -146,6 +164,10 @@ async function addCanvas(pdf: PDFDocument, meta: PageMeta, elements: CanvasEleme
     grow(t.x, t.y, t.x + t.w, t.y + TB.extra + l.lines.length * l.lineHeight)
   }
   for (const im of images) grow(im.x, im.y, im.x + im.w, im.y + im.h)
+  for (const t of tables) {
+    const l = tableLayouts.get(t.id)!
+    grow(t.x, t.y, t.x + l.width, t.y + TABLE.bar + l.height)
+  }
   const empty = x0 === Infinity
   if (empty) x0 = y0 = x1 = y1 = 0
 
@@ -175,6 +197,12 @@ async function addCanvas(pdf: PDFDocument, meta: PageMeta, elements: CanvasEleme
     } else {
       page.drawRectangle({ x: px(im.x), y: py(im.y + im.h), width: im.w * k, height: im.h * k, borderColor: rgb(0.8, 0.8, 0.8), borderWidth: 1 })
     }
+  }
+  for (const t of tables) {
+    const l = tableLayouts.get(t.id)!
+    const paper = paperLight(paperOf(meta.paper).color)
+    const png = await pdf.embedPng(await tablePng(t, l, !t.color ? TEXT_COLOUR : t.color === INK ? '#1f1f1f' : t.color, paper, 4))
+    page.drawImage(png, { x: px(t.x), y: py(t.y + TABLE.bar + l.height), width: l.width * k, height: l.height * k })
   }
   for (const t of texts) {
     const l = layouts.get(t.id)!

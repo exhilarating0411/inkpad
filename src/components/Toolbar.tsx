@@ -228,6 +228,9 @@ export default function Toolbar({ tool, onTool, ink, onInk, api, zoom, paper, on
         <button className="tbtn" title="Insert picture" aria-label="Insert picture" onClick={() => fileRef.current?.click()}>
           {Icons.image}
         </button>
+        <button className="tbtn" title="Insert table" aria-label="Insert table" onClick={() => api.current?.insertTable()}>
+          {Icons.table}
+        </button>
         <button className="tbtn" title="Paste (Ctrl/⌘+V)" aria-label="Paste" onClick={() => api.current?.pasteFromClipboard()}>
           {Icons.paste}
         </button>

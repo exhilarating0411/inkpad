@@ -1,9 +1,11 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { ImageElement, StrokeElement, TextElement } from '../store/types'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type * as Y from 'yjs'
+import type { ImageElement, StrokeElement, TableElement, TextElement } from '../store/types'
 import { imageUrl } from '../store/images'
 import { strokeOptions, strokePath } from './ink'
 import { inkColor } from '../theme'
 import type { Scale } from './geometry'
+import { TABLE, cellKey } from './table'
 
 // ---------- ink ----------
 
@@ -236,6 +238,251 @@ export const TextBox = memo(function TextBox(props: {
             {text.endsWith('\n') ? '​' : null}
           </div>
         )}
+      </div>
+    </div>
+  )
+})
+
+// ---------- tables ----------
+
+export type TableOp = 'rowAbove' | 'rowBelow' | 'colLeft' | 'colRight' | 'deleteRow' | 'deleteCol' | 'appendRow'
+
+/** Keeps the cell focused (and the iPad keyboard up) when a table button is tapped. */
+const keepCellFocus = {
+  onPointerDown: (e: React.PointerEvent) => e.preventDefault(),
+  onMouseDown: (e: React.MouseEvent) => e.preventDefault(),
+}
+
+const TableCell = memo(function TableCell(props: {
+  tableId: string
+  row: string
+  col: string
+  value: string
+  width: number
+  fontSize: number
+  header: boolean
+  editable: boolean
+  onText: (id: string, row: string, col: string, text: string) => void
+  onFocus: (row: string, col: string) => void
+  onBlur: () => void
+  onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>, row: string, col: string) => void
+}) {
+  const { tableId, row, col, value, fontSize, header, editable, onText, onFocus, onBlur, onKeyDown } = props
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const [text, setText] = useState(value)
+  const focused = useRef(false)
+
+  // Take changes from elsewhere (undo, another device) unless the user is typing here.
+  useEffect(() => {
+    if (!focused.current) setText(value)
+  }, [value])
+
+  // As tall as its text; the row is as tall as its tallest cell (the others stretch).
+  useLayoutEffect(() => {
+    const ta = ref.current!
+    ta.style.minHeight = '0px'
+    ta.style.height = '0px'
+    const h = ta.scrollHeight
+    ta.style.height = ''
+    ta.style.minHeight = h + 'px'
+  }, [text, props.width, fontSize, header])
+
+  return (
+    <div className="tbl-cell" style={{ width: props.width }}>
+      <textarea
+        ref={ref}
+        data-textedit
+        data-cell={`${row}|${col}`}
+        value={text}
+        spellCheck
+        rows={1}
+        tabIndex={editable ? 0 : -1}
+        style={{ fontSize }}
+        onFocus={() => {
+          focused.current = true
+          onFocus(row, col)
+        }}
+        onBlur={() => {
+          focused.current = false
+          onBlur()
+        }}
+        onChange={(e) => {
+          setText(e.target.value)
+          onText(tableId, row, col, e.target.value)
+        }}
+        onKeyDown={(e) => onKeyDown(e, row, col)}
+      />
+    </div>
+  )
+})
+
+export const TableView = memo(function TableView(props: {
+  el: TableElement
+  /** the page's cell texts; `rev` changes whenever any of them does */
+  cells: Y.Map<string>
+  rev: number
+  ox: number
+  oy: number
+  /** column widths while being resized */
+  widths?: number[]
+  /** shown this many times bigger while a selection is being resized */
+  scale?: number
+  editable: boolean
+  /** put the cursor in this cell (a new `n` asks again) */
+  focus: { row: string; col: string; n: number } | null
+  onText: (id: string, row: string, col: string, text: string) => void
+  onFocus: (id: string, row: string, col: string) => void
+  onBlur: (id: string) => void
+  onHeight: (id: string, h: number) => void
+  onOp: (id: string, op: TableOp, row: string, col: string) => void
+}) {
+  const { el, cells, ox, oy, editable, focus, onText, onFocus, onBlur, onHeight, onOp } = props
+  const rootRef = useRef<HTMLDivElement>(null)
+  /** the cell with the cursor: the row and column the table buttons act on */
+  const [active, setActive] = useState<{ row: string; col: string } | null>(null)
+  const widths = props.widths ?? el.cols.map((c) => c.w)
+  const color = el.color ? inkColor(el.color) : undefined
+
+  useLayoutEffect(() => {
+    const root = rootRef.current!
+    const report = () => onHeight(el.id, root.offsetHeight)
+    report()
+    const ro = new ResizeObserver(report)
+    ro.observe(root)
+    return () => ro.disconnect()
+  }, [el.id, onHeight])
+
+  const focusCell = (row: string, col: string, caret: 'start' | 'end' = 'end') => {
+    const ta = rootRef.current?.querySelector<HTMLTextAreaElement>(`textarea[data-cell="${row}|${col}"]`)
+    if (!ta) return
+    ta.focus({ preventScroll: true })
+    const at = caret === 'end' ? ta.value.length : 0
+    ta.setSelectionRange(at, at)
+  }
+
+  useEffect(() => {
+    if (focus) focusCell(focus.row, focus.col)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus])
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>, row: string, col: string) => {
+    const r = el.rows.indexOf(row)
+    const c = el.cols.findIndex((x) => x.id === col)
+    const ta = e.currentTarget
+    if (e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault()
+      const i = r * el.cols.length + c + (e.shiftKey ? -1 : 1)
+      if (i < 0) return
+      // Tab in the last cell adds a row
+      if (i >= el.rows.length * el.cols.length) return onOp(el.id, 'appendRow', row, col)
+      focusCell(el.rows[Math.floor(i / el.cols.length)], el.cols[i % el.cols.length].id)
+      return
+    }
+    // arrow up at the very start / down at the very end of a cell goes to the cell above / below
+    const collapsed = ta.selectionStart === ta.selectionEnd
+    if (e.key === 'ArrowUp' && collapsed && ta.selectionStart === 0 && r > 0 && !e.shiftKey) {
+      e.preventDefault()
+      focusCell(el.rows[r - 1], col)
+    } else if (e.key === 'ArrowDown' && collapsed && ta.selectionEnd === ta.value.length && r < el.rows.length - 1 && !e.shiftKey) {
+      e.preventDefault()
+      focusCell(el.rows[r + 1], col, 'start')
+    }
+  }
+
+  const cellFocus = useCallback(
+    (row: string, col: string) => {
+      setActive({ row, col })
+      onFocus(el.id, row, col)
+    },
+    [el.id, onFocus],
+  )
+  const cellBlur = useCallback(() => {
+    // the next cell's focus (if any) comes right after; only hide the buttons if none does
+    setTimeout(() => {
+      if (!rootRef.current?.contains(document.activeElement)) setActive(null)
+    }, 0)
+    onBlur(el.id)
+  }, [el.id, onBlur])
+
+  // the row or column with the cursor may have been deleted (here or on another device)
+  const current = active && el.rows.includes(active.row) && el.cols.some((c) => c.id === active.col) ? active : null
+  const op = (o: TableOp) => current && onOp(el.id, o, current.row, current.col)
+  // column borders, for dragging a column wider or narrower
+  let edge = TABLE.line
+  const edges = widths.map((w) => (edge += w) - TABLE.line / 2)
+
+  return (
+    <div
+      ref={rootRef}
+      className={'el-table' + (editable ? ' editable' : '')}
+      data-id={el.id}
+      style={{
+        left: el.x + ox,
+        top: el.y + oy,
+        color,
+        ...(props.scale ? { transform: `scale(${props.scale})`, transformOrigin: '0 0' } : null),
+      }}
+    >
+      <div className="tb-handle" data-handle="move" data-id={el.id} title="Drag to move" />
+      {current && editable && (
+        <div className="tbl-tools" data-textedit role="toolbar" aria-label="Table">
+          <span className="tbl-label">Row</span>
+          <button {...keepCellFocus} onClick={() => op('rowAbove')} title="Insert a row above">
+            + Above
+          </button>
+          <button {...keepCellFocus} onClick={() => op('rowBelow')} title="Insert a row below (Tab in the last cell adds one too)">
+            + Below
+          </button>
+          <button {...keepCellFocus} onClick={() => op('deleteRow')} disabled={el.rows.length < 2} title="Delete this row">
+            Delete
+          </button>
+          <span className="sep" />
+          <span className="tbl-label">Column</span>
+          <button {...keepCellFocus} onClick={() => op('colLeft')} title="Insert a column to the left">
+            + Left
+          </button>
+          <button {...keepCellFocus} onClick={() => op('colRight')} title="Insert a column to the right">
+            + Right
+          </button>
+          <button {...keepCellFocus} onClick={() => op('deleteCol')} disabled={el.cols.length < 2} title="Delete this column">
+            Delete
+          </button>
+        </div>
+      )}
+      <div className="tbl-grid">
+        {el.rows.map((row, ri) => (
+          <div key={row} className={'tbl-row' + (ri === 0 ? ' tbl-head' : '')}>
+            {el.cols.map((col, ci) => (
+              <TableCell
+                key={col.id}
+                tableId={el.id}
+                row={row}
+                col={col.id}
+                value={cells.get(cellKey(el.id, row, col.id)) ?? ''}
+                width={widths[ci]}
+                fontSize={el.fontSize}
+                header={ri === 0}
+                editable={editable}
+                onText={onText}
+                onFocus={cellFocus}
+                onBlur={cellBlur}
+                onKeyDown={onKeyDown}
+              />
+            ))}
+          </div>
+        ))}
+        {editable &&
+          edges.map((x, i) => (
+            <div
+              key={el.cols[i].id}
+              className="tbl-col-handle"
+              data-handle="col"
+              data-id={el.id}
+              data-col={i}
+              style={{ left: x }}
+              title="Drag to change the column width"
+            />
+          ))}
       </div>
     </div>
   )

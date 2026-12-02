@@ -16,6 +16,7 @@ import { imageUrl } from '../store/images'
 import { INK } from '../theme'
 import { TB, layoutText } from '../export/text'
 import { strokeOptions, strokePath } from './ink'
+import { TABLE, drawTable, layoutTable, tableGrid, tableTsv } from './table'
 import type { Rect } from './geometry'
 
 export interface Clip {
@@ -63,9 +64,9 @@ function remember(clip: Clip) {
 export function copyElements(page: string, elements: CanvasElement[], bounds: Rect): Promise<void> {
   const clip: Clip = { id: nanoid(10), page, elements, bounds, system: true }
   remember(clip)
+  // typed text, and tables as tab-separated text (spreadsheets paste that as cells)
   const text = elements
-    .filter((e) => e.type === 'text')
-    .map((e) => (e.type === 'text' ? e.text : ''))
+    .map((e) => (e.type === 'text' ? e.text : e.type === 'table' ? tableTsv(tableGrid(e, e.cells ?? {})) : ''))
     .filter((t) => t.trim())
     .join('\n\n')
   const png = renderPng(elements, bounds)
@@ -185,6 +186,11 @@ export async function renderPng(elements: CanvasElement[], bounds: Rect): Promis
       img.src = url
       await img.decode().catch(() => undefined)
       if (img.naturalWidth) ctx.drawImage(img, el.x, el.y, el.w, el.h)
+    }
+    for (const el of sorted) {
+      if (el.type !== 'table') continue
+      const colour = !el.color || el.color === INK ? '#1f1f1f' : el.color
+      drawTable(ctx, el, layoutTable(el, tableGrid(el, el.cells ?? {})), el.x, el.y + TABLE.bar, colour)
     }
     for (const el of sorted) {
       if (el.type !== 'text' || !el.text.trim()) continue

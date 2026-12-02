@@ -92,7 +92,29 @@ export interface ImageElement extends ElementBase {
   imageId: string
 }
 
-export type CanvasElement = StrokeElement | TextElement | ImageElement
+/**
+ * A table of typed text. The first row is the header (bold, shaded).
+ * Rows and columns have ids so that cells keep their place when rows or columns
+ * are added elsewhere. The cell texts are not stored here but in the page's
+ * `cells` map (see canvas/table.ts), one entry per cell, so edits to different
+ * cells on two devices are both kept.
+ */
+export interface TableElement extends ElementBase {
+  type: 'table'
+  x: number
+  y: number
+  /** row ids, top to bottom */
+  rows: string[]
+  /** columns, left to right, with their width in world pixels (right border included) */
+  cols: { id: string; w: number }[]
+  fontSize: number
+  /** text colour; missing means the default ink colour */
+  color?: string
+  /** only in copies (clipboard, duplicate): the cell texts by `${rowId}|${colId}` */
+  cells?: Record<string, string>
+}
+
+export type CanvasElement = StrokeElement | TextElement | ImageElement | TableElement
 
 export interface Viewport {
   x: number

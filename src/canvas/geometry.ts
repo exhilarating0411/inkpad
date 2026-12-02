@@ -1,4 +1,5 @@
 import type { CanvasElement, StrokeElement } from '../store/types'
+import { TABLE, tableWidth } from './table'
 
 export interface Rect {
   x: number
@@ -7,7 +8,7 @@ export interface Rect {
   h: number
 }
 
-/** Bounding box of any element in world coordinates. textHeights holds measured text box heights. */
+/** Bounding box of any element in world coordinates. textHeights holds measured text box and table heights. */
 export function elementBounds(el: CanvasElement, textHeights: Map<string, number>): Rect {
   switch (el.type) {
     case 'stroke': {
@@ -19,6 +20,13 @@ export function elementBounds(el: CanvasElement, textHeights: Map<string, number
       return { x: el.x, y: el.y, w: el.w, h: textHeights.get(el.id) ?? el.fontSize * 1.6 }
     case 'image':
       return { x: el.x, y: el.y, w: el.w, h: el.h }
+    case 'table':
+      return {
+        x: el.x,
+        y: el.y,
+        w: tableWidth(el),
+        h: textHeights.get(el.id) ?? TABLE.bar + TABLE.line + el.rows.length * (el.fontSize * 1.5 + 2 * TABLE.padY + TABLE.line),
+      }
   }
 }
 
@@ -171,6 +179,14 @@ export function scaleElement(el: CanvasElement, { ax, ay, k }: Scale): CanvasEle
       return { ...el, x: sx(el.x), y: sy(el.y), w: Math.max(40, el.w * k), fontSize: Math.max(4, r1(el.fontSize * k)) }
     case 'image':
       return { ...el, x: sx(el.x), y: sy(el.y), w: el.w * k, h: el.h * k }
+    case 'table':
+      return {
+        ...el,
+        x: sx(el.x),
+        y: sy(el.y),
+        cols: el.cols.map((c) => ({ ...c, w: Math.max(TABLE.minCol / 2, r1(c.w * k)) })),
+        fontSize: Math.max(4, r1(el.fontSize * k)),
+      }
   }
 }
 

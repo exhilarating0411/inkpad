@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { nanoid } from 'nanoid'
-import type { CanvasElement, ImageElement, StrokeElement, TextElement, Tool, Viewport } from '../store/types'
+import type { CanvasElement, ImageElement, StrokeElement, TableElement, TextElement, Tool, Viewport } from '../store/types'
 import { LOCAL, TYPING, openPage } from '../store/workspace'
 import { storeImage } from '../store/images'
 import { PREDICT_MS, computeBBox, recentPointAt, strokeOptions, strokePath } from './ink'
@@ -20,7 +20,8 @@ import {
   type Rect,
   type Scale,
 } from './geometry'
-import { ImageView, StrokePath, TextBox, openLink } from './ElementViews'
+import { ImageView, StrokePath, TableView, TextBox, openLink, type TableOp } from './ElementViews'
+import { TABLE, cellKey, deleteCells, newTable, parseTsv, storeTable, tableWidth, withCells } from './table'
 import { inkColor } from '../theme'
 import { PATTERN_GAP, paperCss, patternImage, type Paper } from '../paper'
 import { clipFromHtml, cloneElements, copyElements, lastClip, type Clip } from './clipboard'
@@ -35,8 +36,10 @@ export interface CanvasApi {
   zoomBy(factor: number): void
   resetZoom(): void
   deleteSelection(): void
-  /** Restyle the text box being edited (or the selected ones). */
+  /** Restyle the text box or table being edited (or the selected ones). */
   styleText(patch: { color?: string; fontSize?: number }): void
+  /** A new table in the middle of the screen, with the cursor in its first cell. */
+  insertTable(): void
 }
 
 export interface CanvasContext {
@@ -87,7 +90,9 @@ type Gesture =
   | { kind: 'pan'; pointerId: number; lastX: number; lastY: number; startX: number; startY: number; moved: boolean; tap?: 'clear' | 'text' | 'eraser-toggle' }
   | { kind: 'pinch'; ids: [number, number]; startDist: number; startScale: number; worldX: number; worldY: number }
   | { kind: 'move'; pointerId: number; startX: number; startY: number }
-  | { kind: 'resize'; pointerId: number; id: string; startX: number; startW: number; ratio: number; isImage: boolean }
+  | { kind: 'resize'; pointerId: number; id: string; startX: number; startW: number; ratio: number; isImage: boolean; min: number }
+  /** drag one column border of a table */
+  | { kind: 'colresize'; pointerId: number; id: string; col: number; startX: number; startW: number }
   /** resize the whole selection about its top-left corner (ax, ay); (bw, bh) = its size when started */
   | { kind: 'scale'; pointerId: number; ax: number; ay: number; bw: number; bh: number }
   /** select by drawing around things (screen points); a tap on `hit` selects just that stroke */
@@ -176,6 +181,14 @@ export default function Canvas(props: Props) {
 
   const [drag, setDrag] = useState<{ dx: number; dy: number } | null>(null)
   const [resize, setResize] = useState<{ id: string; w: number; h: number } | null>(null)
+  /** the table column whose border is being dragged, and its width so far */
+  const [colResize, setColResize] = useState<{ id: string; col: number; w: number } | null>(null)
+  /** bumped whenever a table cell's text changes (here, by undo or from another device) */
+  const [cellsRev, setCellsRev] = useState(0)
+  /** a table cell to put the cursor in (a new `n` asks again) */
+  const [tableFocus, setTableFocus] = useState<{ id: string; row: string; col: string; n: number } | null>(null)
+  /** the table cell that last had the cursor, so a colour or size pick can return to it */
+  const lastCell = useRef<{ id: string; row: string; col: string } | null>(null)
   /** the selection being resized: shown scaled until the pen lifts */
   const [scaling, setScaling] = useState<Scale | null>(null)
   /** the lasso being drawn (screen coordinates); shown as a rectangle when it encloses almost nothing */
@@ -239,7 +252,9 @@ export default function Canvas(props: Props) {
       if (!alive) return
       setElements([...page.elements.values()].sort((a, b) => a.z - b.z))
     }
+    const cellsChanged = () => alive && setCellsRev((n) => n + 1)
     page.elements.observe(update)
+    page.cells.observe(cellsChanged)
     update()
     page.ready.then(update)
     setSelection(new Set())
@@ -249,6 +264,7 @@ export default function Canvas(props: Props) {
     return () => {
       alive = false
       page.elements.unobserve(update)
+      page.cells.unobserve(cellsChanged)
     }
   }, [page, pageId, setSelection, setVp])
 
@@ -268,7 +284,7 @@ export default function Canvas(props: Props) {
   }, [elements, setSelection])
 
   useEffect(() => {
-    const textSelected = elements.some((el) => el.type === 'text' && selection.has(el.id))
+    const textSelected = elements.some((el) => (el.type === 'text' || el.type === 'table') && selection.has(el.id))
     props.onContextChange({ selectionCount: selection.size, textActive: !!focusedText || textSelected })
   }, [selection, focusedText, elements, props.onContextChange])
   useEffect(() => props.onZoomChange(vp.scale), [vp.scale, props.onZoomChange])
@@ -333,7 +349,11 @@ export default function Canvas(props: Props) {
 
   const deleteIds = (ids: Iterable<string>) =>
     transact(() => {
-      for (const id of ids) page.elements.delete(id)
+      for (const id of ids) {
+        const el = page.elements.get(id)
+        if (el?.type === 'table') deleteCells(el, page.cells)
+        page.elements.delete(id)
+      }
     })
 
   /** A new text box at this point, or centred on it (pasted text). */
@@ -357,6 +377,50 @@ export default function Canvas(props: Props) {
     transact(() => page.elements.set(el.id, el))
     if (!text) setEditingId(el.id)
     return el
+  }
+
+  /**
+   * A new table centred in the visible part of the page: 3 x 3 (a header and two rows) or the
+   * given cell texts (pasted from a spreadsheet). An empty one gets the cursor in its first cell.
+   */
+  const createTable = (grid?: string[][]) => {
+    const { textColor, textSize } = propsRef.current.ink
+    const view = viewRect()
+    const nRows = grid?.length ?? 3
+    const nCols = grid?.[0].length ?? 3
+    const room = view.w - 48 / vpRef.current.scale
+    const colW = Math.round(Math.max(TABLE.minCol * 2, Math.min(grid ? 200 : 160, room / nCols)))
+    const c = viewportCenterWorld()
+    const rowH = textSize * 1.5 + 2 * TABLE.padY + TABLE.line
+    const el = newTable(0, 0, nRows, nCols, colW, textSize, textColor, nextZ())
+    el.x = Math.round(c.x - tableWidth(el) / 2)
+    el.y = Math.round(c.y - (TABLE.bar + nRows * rowH) / 2)
+    if (grid) {
+      const cells: Record<string, string> = {}
+      grid.forEach((row, r) =>
+        row.forEach((t, ci) => {
+          if (t.trim()) cells[`${el.rows[r]}|${el.cols[ci].id}`] = t.trim()
+        }),
+      )
+      el.cells = cells
+    }
+    transact(() => storeTable(el, page.elements, page.cells))
+    if (grid) {
+      propsRef.current.onToolChange('select')
+      setSelection(new Set([el.id]))
+    } else {
+      const t = propsRef.current.tool
+      if (t !== 'select' && t !== 'text') propsRef.current.onToolChange('select')
+      setTableFocus({ id: el.id, row: el.rows[0], col: el.cols[0].id, n: performance.now() })
+    }
+  }
+
+  /** Pasted text: a table if it came from a spreadsheet, otherwise a text box. */
+  const pasteText = (text: string) => {
+    const grid = parseTsv(text)
+    if (grid) return createTable(grid)
+    const c = viewportCenterWorld()
+    createText(c.x, c.y, text, true)
   }
 
   const insertImages = async (files: Blob[], at?: { x: number; y: number }) => {
@@ -416,8 +480,7 @@ export default function Canvas(props: Props) {
     }
     const text = data.getData('text/plain')
     if (text.trim()) {
-      const c = viewportCenterWorld()
-      createText(c.x, c.y, text, true)
+      pasteText(text)
       return true
     }
     return pasteLocalClip()
@@ -454,10 +517,8 @@ export default function Canvas(props: Props) {
         else if (item.types.includes('text/plain')) text += await (await item.getType('text/plain')).text()
       }
       if (images.length) await insertImages(images)
-      else if (text.trim()) {
-        const c = viewportCenterWorld()
-        createText(c.x, c.y, text, true)
-      } else if (!pasteLocalClip()) alert('The clipboard is empty.')
+      else if (text.trim()) pasteText(text)
+      else if (!pasteLocalClip()) alert('The clipboard is empty.')
     } catch (err) {
       // refused (e.g. the Paste bubble was dismissed): the device's own copy, or the paste box
       console.warn(err)
@@ -467,11 +528,16 @@ export default function Canvas(props: Props) {
 
   // ---------- copy, cut, paste, duplicate ----------
   const selectedElements = () => elementsRef.current.filter((el) => selectionRef.current.has(el.id))
+  /** the selection as copies that carry their table cell texts */
+  const selectedCopies = () => selectedElements().map((el) => withCells(el, page.cells))
 
   const addElements = (els: CanvasElement[]) => {
     if (!els.length) return
     transact(() => {
-      for (const el of els) page.elements.set(el.id, el)
+      for (const el of els) {
+        if (el.type === 'table') storeTable(el, page.elements, page.cells)
+        else page.elements.set(el.id, el)
+      }
     })
     propsRef.current.onToolChange('select')
     setSelection(new Set(els.map((el) => el.id)))
@@ -479,7 +545,7 @@ export default function Canvas(props: Props) {
 
   /** Copies the selection; returns false if nothing is selected. */
   const copySelection = (): boolean => {
-    const els = selectedElements()
+    const els = selectedCopies()
     const bounds = unionBounds(els, textHeights.current)
     if (!bounds) return false
     void copyElements(pageId, els, bounds)
@@ -523,7 +589,7 @@ export default function Canvas(props: Props) {
 
   const duplicateSelection = () => {
     const off = 24 / vpRef.current.scale
-    addElements(cloneElements(selectedElements(), off, off))
+    addElements(cloneElements(selectedCopies(), off, off))
   }
 
   const styleText = (patch: { color?: string; fontSize?: number }) => {
@@ -533,12 +599,14 @@ export default function Canvas(props: Props) {
     transact(() => {
       for (const id of ids) {
         const el = page.elements.get(id)
-        if (el?.type === 'text') page.elements.set(id, { ...el, ...patch })
+        if (el?.type === 'text' || el?.type === 'table') page.elements.set(id, { ...el, ...patch })
       }
     })
-    // keep typing in the box after picking a colour
+    // keep typing in the box (or table cell) after picking a colour
     if (target && document.activeElement?.tagName !== 'TEXTAREA') {
-      rootRef.current?.querySelector<HTMLTextAreaElement>(`.el-text[data-id="${target}"] textarea`)?.focus({ preventScroll: true })
+      const cell = lastCell.current?.id === target ? lastCell.current : null
+      const sel = cell ? `.el-table[data-id="${target}"] textarea[data-cell="${cell.row}|${cell.col}"]` : `.el-text[data-id="${target}"] textarea`
+      rootRef.current?.querySelector<HTMLTextAreaElement>(sel)?.focus({ preventScroll: true })
     }
   }
 
@@ -571,7 +639,7 @@ export default function Canvas(props: Props) {
       const el = els[i]
       if (el.type === 'stroke' && strokeHit(el, wx, wy, tol)) return el
     }
-    for (const type of ['text', 'image'] as const) {
+    for (const type of ['text', 'table', 'image'] as const) {
       for (let i = els.length - 1; i >= 0; i--) {
         const el = els[i]
         if (el.type === type && pointInRect(wx, wy, elementBounds(el, textHeights.current))) return el
@@ -595,6 +663,7 @@ export default function Canvas(props: Props) {
     },
     deleteSelection: () => deleteIds(selectionRef.current),
     styleText,
+    insertTable: () => createTable(),
   }
 
   // ---------- live stroke preview ----------
@@ -696,19 +765,25 @@ export default function Canvas(props: Props) {
       const id = handle.dataset.id!
       const el = page.elements.get(id)
       if (!el) return
+      if (handle.dataset.handle === 'col') {
+        const col = Number(handle.dataset.col)
+        if (el.type === 'table' && el.cols[col]) gesture.current = { kind: 'colresize', pointerId: e.pointerId, id, col, startX: w.x, startW: el.cols[col].w }
+        return
+      }
       if (handle.dataset.handle === 'move') {
         if (!selectionRef.current.has(id)) setSelection(new Set([id]))
         if (tool !== 'select') props.onToolChange('select')
         gesture.current = { kind: 'move', pointerId: e.pointerId, startX: w.x, startY: w.y }
-      } else if (el.type === 'image' || el.type === 'text') {
+      } else if (el.type === 'image' || el.type === 'text' || el.type === 'table') {
         gesture.current = {
           kind: 'resize',
           pointerId: e.pointerId,
           id,
           startX: w.x,
-          startW: el.w,
+          startW: el.type === 'table' ? tableWidth(el) : el.w,
           ratio: el.type === 'image' ? el.h / el.w : 0,
           isImage: el.type === 'image',
+          min: el.type === 'image' ? 24 : el.type === 'table' ? el.cols.length * (TABLE.minCol / 2) : 80,
         }
       }
       return
@@ -852,8 +927,13 @@ export default function Canvas(props: Props) {
       }
       case 'resize': {
         const w = toWorld(s.x, s.y)
-        const newW = Math.max(g.isImage ? 24 : 80, g.startW + w.x - g.startX)
+        const newW = Math.max(g.min, g.startW + w.x - g.startX)
         setResize({ id: g.id, w: newW, h: newW * g.ratio })
+        return
+      }
+      case 'colresize': {
+        const w = toWorld(s.x, s.y)
+        setColResize({ id: g.id, col: g.col, w: Math.max(TABLE.minCol, g.startW + w.x - g.startX) })
         return
       }
       case 'scale': {
@@ -923,8 +1003,24 @@ export default function Canvas(props: Props) {
         const w = toWorld(s.x, s.y)
         const el = page.elements.get(g.id)
         if (cancelled || !el || el.type === 'stroke') return
-        const newW = Math.max(g.isImage ? 24 : 80, g.startW + w.x - g.startX)
-        transact(() => page.elements.set(g.id, el.type === 'image' ? { ...el, w: newW, h: newW * g.ratio } : { ...el, w: newW }))
+        const newW = Math.max(g.min, g.startW + w.x - g.startX)
+        transact(() =>
+          page.elements.set(
+            g.id,
+            el.type === 'image' ? { ...el, w: newW, h: newW * g.ratio } : el.type === 'table' ? { ...el, cols: scaledCols(el, newW) } : { ...el, w: newW },
+          ),
+        )
+        return
+      }
+      case 'colresize': {
+        setColResize(null)
+        const s = toScreen(e)
+        const w = toWorld(s.x, s.y)
+        const el = page.elements.get(g.id)
+        if (cancelled || el?.type !== 'table' || !el.cols[g.col]) return
+        const newW = Math.round(Math.max(TABLE.minCol, g.startW + w.x - g.startX))
+        if (newW === el.cols[g.col].w) return
+        transact(() => page.elements.set(g.id, { ...el, cols: el.cols.map((c, i) => (i === g.col ? { ...c, w: newW } : c)) }))
         return
       }
       case 'scale': {
@@ -1110,16 +1206,20 @@ export default function Canvas(props: Props) {
     },
     [page],
   )
+  /** A text box or table cell lost the cursor. */
+  const leaveText = useCallback((id: string) => {
+    setEditingId((cur) => (cur === id ? null : cur))
+    lastText.current = { id, blurredAt: performance.now() }
+    // Delay hiding the text toolbar so a tap on a colour still lands.
+    clearTimeout(blurTimer.current)
+    blurTimer.current = window.setTimeout(() => setFocusedText((cur) => (cur === id ? null : cur)), 300)
+  }, [])
   const onTextBlur = useCallback(
     (id: string, text: string) => {
-      setEditingId((cur) => (cur === id ? null : cur))
-      lastText.current = { id, blurredAt: performance.now() }
-      // Delay hiding the text toolbar so a tap on a colour still lands.
-      clearTimeout(blurTimer.current)
-      blurTimer.current = window.setTimeout(() => setFocusedText((cur) => (cur === id ? null : cur)), 300)
-      if (!text.trim() && page.elements.has(id)) page.doc.transact(() => page.elements.delete(id), TYPING)
+      leaveText(id)
+      if (!text.trim() && page.elements.get(id)?.type === 'text') page.doc.transact(() => page.elements.delete(id), TYPING)
     },
-    [page],
+    [page, leaveText],
   )
   const onTextFocus = useCallback(
     (id: string) => {
@@ -1133,6 +1233,73 @@ export default function Canvas(props: Props) {
     textHeights.current.set(id, h)
   }, [])
 
+  // ---------- table callbacks ----------
+  const onCellText = useCallback(
+    (id: string, row: string, col: string, text: string) => {
+      page.doc.transact(() => {
+        const key = cellKey(id, row, col)
+        if (text) page.cells.set(key, text)
+        else page.cells.delete(key)
+      }, TYPING)
+    },
+    [page],
+  )
+  const onCellFocus = useCallback(
+    (id: string, row: string, col: string) => {
+      lastCell.current = { id, row, col }
+      onTextFocus(id)
+    },
+    [onTextFocus],
+  )
+  const onTableOp = useCallback(
+    (id: string, op: TableOp, row: string, col: string) => {
+      const el = page.elements.get(id)
+      if (el?.type !== 'table') return
+      const r = el.rows.indexOf(row)
+      const c = el.cols.findIndex((x) => x.id === col)
+      if (r < 0 || c < 0) return
+      let next: TableElement = el
+      let focus = { row, col }
+      const newRow = nanoid(8)
+      const newCol = { id: nanoid(8), w: el.cols[c].w }
+      switch (op) {
+        case 'rowAbove':
+        case 'rowBelow':
+        case 'appendRow': {
+          const at = op === 'rowAbove' ? r : op === 'rowBelow' ? r + 1 : el.rows.length
+          next = { ...el, rows: [...el.rows.slice(0, at), newRow, ...el.rows.slice(at)] }
+          focus = { row: newRow, col: op === 'appendRow' ? el.cols[0].id : col }
+          break
+        }
+        case 'colLeft':
+        case 'colRight': {
+          const at = op === 'colLeft' ? c : c + 1
+          next = { ...el, cols: [...el.cols.slice(0, at), newCol, ...el.cols.slice(at)] }
+          focus = { row, col: newCol.id }
+          break
+        }
+        case 'deleteRow':
+          if (el.rows.length < 2) return
+          next = { ...el, rows: el.rows.filter((x) => x !== row) }
+          focus = { row: next.rows[Math.min(r, next.rows.length - 1)], col }
+          break
+        case 'deleteCol':
+          if (el.cols.length < 2) return
+          next = { ...el, cols: el.cols.filter((x) => x.id !== col) }
+          focus = { row, col: next.cols[Math.min(c, next.cols.length - 1)].id }
+          break
+      }
+      page.undo.stopCapturing()
+      page.doc.transact(() => {
+        if (op === 'deleteRow') deleteCells(el, page.cells, [row])
+        if (op === 'deleteCol') deleteCells(el, page.cells, el.rows, [col])
+        page.elements.set(id, next)
+      }, LOCAL)
+      setTableFocus({ id, ...focus, n: performance.now() })
+    },
+    [page],
+  )
+
   // ---------- rendering ----------
   const offsetFor = (id: string) => (drag && selection.has(id) ? drag : null)
   /** zoom change since the content was last drawn */
@@ -1140,6 +1307,7 @@ export default function Canvas(props: Props) {
   const scaleFor = (id: string) => (scaling && selection.has(id) ? scaling : undefined)
   const images = elements.filter((e): e is ImageElement => e.type === 'image')
   const texts = elements.filter((e): e is TextElement => e.type === 'text')
+  const tables = elements.filter((e): e is TableElement => e.type === 'table')
   const strokes = elements.filter((e): e is StrokeElement => e.type === 'stroke')
   const textEditable = tool === 'select' || tool === 'text'
   const gap = PATTERN_GAP[props.paper.pattern] * vp.scale
@@ -1168,7 +1336,7 @@ export default function Canvas(props: Props) {
       ref={rootRef}
       className={`canvas tool-${tool}`}
       // only the paper colour here: nothing on this element changes while scrolling (see .paper-layer)
-      style={{ backgroundColor: paperCss(props.paper.color), backgroundImage: 'none' }}
+      style={{ backgroundColor: paperCss(props.paper.color), backgroundImage: 'none', ['--page-paper' as string]: paperCss(props.paper.color) }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -1219,6 +1387,35 @@ export default function Canvas(props: Props) {
           const r = resize?.id === el.id ? resize : null
           return <ImageView key={el.id} el={el} ox={o?.dx ?? 0} oy={o?.dy ?? 0} w={r?.w} h={r?.h} />
         })}
+        {tables.map((el) => {
+          const sc = scaleFor(el.id)
+          const o = sc ? { dx: sc.ax + (el.x - sc.ax) * sc.k - el.x, dy: sc.ay + (el.y - sc.ay) * sc.k - el.y } : offsetFor(el.id)
+          const widths =
+            resize?.id === el.id
+              ? scaledCols(el, resize.w).map((c) => c.w)
+              : colResize?.id === el.id
+                ? el.cols.map((c, i) => (i === colResize.col ? colResize.w : c.w))
+                : undefined
+          return (
+            <TableView
+              key={el.id}
+              el={el}
+              cells={page.cells}
+              rev={cellsRev}
+              ox={o?.dx ?? 0}
+              oy={o?.dy ?? 0}
+              scale={sc?.k}
+              widths={widths}
+              editable={textEditable}
+              focus={tableFocus?.id === el.id ? tableFocus : null}
+              onText={onCellText}
+              onFocus={onCellFocus}
+              onBlur={leaveText}
+              onHeight={onHeight}
+              onOp={onTableOp}
+            />
+          )
+        })}
         {texts.map((el) => {
           const sc = scaleFor(el.id)
           const o = sc ? { dx: sc.ax + (el.x - sc.ax) * sc.k - el.x, dy: sc.ay + (el.y - sc.ay) * sc.k - el.y } : offsetFor(el.id)
@@ -1256,6 +1453,7 @@ export default function Canvas(props: Props) {
             const o = offsetFor(el.id)
             if (o) b = { ...b, x: b.x + o.dx, y: b.y + o.dy }
             if (resize?.id === el.id) b = { ...b, w: resize.w, h: el.type === 'image' ? resize.h : b.h }
+            if (colResize?.id === el.id && el.type === 'table') b = { ...b, w: b.w + colResize.w - el.cols[colResize.col].w }
             if (scaling) b = scaleRect(b, scaling)
             return <div key={el.id} className="sel-box" style={{ left: b.x, top: b.y, width: b.w, height: b.h }} />
           })}
@@ -1312,7 +1510,7 @@ export default function Canvas(props: Props) {
       {elements.length === 0 && (
         <div className="empty-hint">
           {props.penDetected ? 'Write with your pen, ' : 'Pick the pen to draw, '}
-          the <b>T</b> tool to type, or paste an image.
+          the <b>T</b> tool to type, or paste an image or a table.
         </div>
       )}
     </div>
@@ -1390,4 +1588,10 @@ function loadViewport(pageId: string): Viewport {
     /* first visit */
   }
   return { x: 40, y: 40, scale: 1 }
+}
+
+/** The table's columns made `w` wide in all, each keeping its share of the width. */
+function scaledCols(el: TableElement, w: number): TableElement['cols'] {
+  const k = (w - TABLE.line) / Math.max(1, tableWidth(el) - TABLE.line)
+  return el.cols.map((c) => ({ ...c, w: Math.max(TABLE.minCol / 2, Math.round(c.w * k)) }))
 }

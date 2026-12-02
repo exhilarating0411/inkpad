@@ -148,6 +148,8 @@ export interface OpenPage {
   id: string
   doc: Y.Doc
   elements: Y.Map<CanvasElement>
+  /** texts of table cells, by `${tableId}|${rowId}|${colId}` (see canvas/table.ts) */
+  cells: Y.Map<string>
   undo: Y.UndoManager
   persistence: DocPersistence
   ready: Promise<void>
@@ -184,10 +186,11 @@ export function openPage(id: string): OpenPage {
   const doc = new Y.Doc()
   const persistence = backend.persistDoc(`page:${id}`, doc)
   const elements = doc.getMap<CanvasElement>('elements')
+  const cells = doc.getMap<string>('cells')
   // Undo steps are grouped explicitly (stopCapturing() starts a new step), not by time:
   // fast handwriting would otherwise merge many strokes into one undo.
-  const undo = new Y.UndoManager(elements, { trackedOrigins: new Set([LOCAL]), captureTimeout: 10 * 60_000 })
-  page = { id, doc, elements, undo, persistence, ready: persistence.whenSynced.then(() => undefined) }
+  const undo = new Y.UndoManager([elements, cells], { trackedOrigins: new Set([LOCAL]), captureTimeout: 10 * 60_000 })
+  page = { id, doc, elements, cells, undo, persistence, ready: persistence.whenSynced.then(() => undefined) }
   openPages.set(id, page)
   doc.on('update', (_u: Uint8Array, origin: unknown) => {
     // any edit made on this device (not the initial load from storage or a synced change)
