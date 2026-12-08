@@ -3,6 +3,7 @@ import { connect, disconnect, loadConfig, pauseSync, resumeSync, syncNow, type S
 import { WORKSPACE_DOC, dirtyDocs, onDirtyChange, pagesMap } from '../store/workspace'
 import { formatBytes, requestPersistence, storageStatus, type StorageStatus } from '../store/storage'
 import { desktop } from '../desktop/api'
+import { APP_VERSION, versionLabel } from '../version'
 
 export default function SyncSettings({ state, onClose }: { state: SyncState; onClose(): void }) {
   const saved = loadConfig()
@@ -97,6 +98,7 @@ export default function SyncSettings({ state, onClose }: { state: SyncState; onC
         <button type="button" className="link-btn" onClick={onClose}>
           Close
         </button>
+        <p className="version-info">Version {versionLabel(APP_VERSION)}</p>
       </form>
     </div>
   )

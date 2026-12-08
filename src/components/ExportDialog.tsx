@@ -16,7 +16,7 @@ const fileName = (title: string) => `${(title.trim() || 'Notes').replace(/[\\/:*
 export default function ExportDialog({ req, onClose }: { req: ExportRequest; onClose(): void }) {
   const [state, setState] = useState<State>({ kind: 'working', progress: null })
   const cancelled = useRef(false)
-  const count = exportPages(req).length
+  const count = req.calendar ? 1 : exportPages(req).length
 
   useEffect(() => {
     cancelled.current = false

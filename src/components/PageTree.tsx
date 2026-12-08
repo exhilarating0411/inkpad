@@ -29,6 +29,7 @@ import { APP_VERSION, installWebUpdate, useDesktopUpdate, useNewerVersion, versi
 import { desktop } from '../desktop/api'
 import type { ExportRequest } from '../export/plan'
 import { pageExport } from '../export/plan'
+import CalendarWidget from '../calendar/CalendarWidget'
 
 export type TreeMode = 'docked' | 'overlay'
 
@@ -205,38 +206,40 @@ export default function PageTree(props: Props) {
             </div>
           </>
         )}
-        <div className="version-line">
-          <span>Version {versionLabel(APP_VERSION)}</span>
-          {newer && (
-            <span className="version-new">
-              Newer version online ({versionLabel(newer)}).{' '}
-              <button
-                type="button"
-                className="link-btn inline"
-                disabled={updating === 'busy'}
-                onClick={() => {
-                  setUpdating('busy')
-                  installWebUpdate().catch((e) => setUpdating({ error: e instanceof Error ? e.message : String(e) }))
-                }}
-              >
-                {updating === 'busy' ? 'Updating…' : 'Update now'}
-              </button>
-              {updating && updating !== 'busy' && <> Could not update ({updating.error}). Check the connection and try again.</>}
-            </span>
-          )}
-          {desktopUpdate && (
-            <span className="version-new">
-              Version {desktopUpdate} is ready.{' '}
-              <button type="button" className="link-btn inline" onClick={() => void desktop?.installUpdate()}>
-                Restart to update
-              </button>
-            </span>
-          )}
-        </div>
+        {!props.searching && <CalendarWidget place="list" onExport={props.onExport} />}
+        {(newer || desktopUpdate) && (
+          <div className="version-line">
+            {newer && (
+              <span className="version-new">
+                Newer version online ({versionLabel(newer)}).{' '}
+                <button
+                  type="button"
+                  className="link-btn inline"
+                  disabled={updating === 'busy'}
+                  onClick={() => {
+                    setUpdating('busy')
+                    installWebUpdate().catch((e) => setUpdating({ error: e instanceof Error ? e.message : String(e) }))
+                  }}
+                >
+                  {updating === 'busy' ? 'Updating…' : 'Update now'}
+                </button>
+                {updating && updating !== 'busy' && <> Could not update ({updating.error}). Check the connection and try again.</>}
+              </span>
+            )}
+            {desktopUpdate && (
+              <span className="version-new">
+                Version {desktopUpdate} is ready.{' '}
+                <button type="button" className="link-btn inline" onClick={() => void desktop?.installUpdate()}>
+                  Restart to update
+                </button>
+              </span>
+            )}
+          </div>
+        )}
         <button
           className={'sidebar-foot sync-' + props.sync.kind + (isPending(props.sync, pending) ? ' sync-pending' : '')}
           onClick={props.onOpenSync}
-          title="Sync settings"
+          title={`Sync settings · version ${versionLabel(APP_VERSION)}`}
         >
           <span className="sync-dot" />
           <span>{props.sync.kind === 'off' ? 'Sync is off · tap to set up' : describe(props.sync, pending)}</span>

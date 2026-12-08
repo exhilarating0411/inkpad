@@ -11,11 +11,15 @@
  * (formulas, tables, code), split into A4 pages between paragraphs and
  * embedded as images.
  *
+ * The calendar: one A4 page per month, then pages of statistics, laid out by
+ * the browser like on screen and embedded as images.
+ *
  * The bookmarks follow notebook → section → page → sub-page.
  */
 import * as Y from 'yjs'
 import { PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRef, rgb, type PDFPage } from 'pdf-lib'
 import { createContext, destroyContext, domToCanvas } from 'modern-screenshot'
+import { withCalendarSheets } from '../calendar/print'
 import type { CanvasElement, ImageElement, PageMeta, StrokeElement, TableElement, TextElement } from '../store/types'
 import { pagesMap, withStoredPage } from '../store/workspace'
 import { getImageBlob, imageUrl } from '../store/images'
@@ -49,6 +53,10 @@ export async function exportPdf(req: ExportRequest, onProgress: (p: Progress) =>
   pdf.setCreator('NeatNotes')
   pdf.setProducer('NeatNotes')
 
+  if (req.calendar) {
+    onProgress({ done: 0, total: 1, page: 'Calendar' })
+    await addCalendar(pdf, req.title, cancelled)
+  }
   const ids = exportPages(req).filter((id) => pagesMap.has(id))
   const firstPdfPage = new Map<string, number>()
   for (let i = 0; i < ids.length; i++) {
@@ -66,7 +74,7 @@ export async function exportPdf(req: ExportRequest, onProgress: (p: Progress) =>
   }
   if (pdf.getPageCount() === 0) pdf.addPage([A4.w, A4.h])
   if (ids.length > 1) addOutline(pdf, req.nodes, firstPdfPage)
-  onProgress({ done: ids.length, total: ids.length, page: '' })
+  onProgress({ done: ids.length || 1, total: ids.length || 1, page: '' })
   const bytes = await pdf.save()
   return new Blob([bytes as BlobPart], { type: 'application/pdf' })
 }
@@ -352,6 +360,24 @@ async function addDocument(pdf: PDFDocument, meta: PageMeta, source: string, can
   } finally {
     host.remove()
   }
+}
+
+// ---------- calendars ----------
+
+async function addCalendar(pdf: PDFDocument, title: string, cancelled: () => boolean) {
+  const boxW = A4.w - 2 * MARGIN
+  const boxH = A4.h - 2 * MARGIN
+  await withCalendarSheets(title, DOC_CSS_WIDTH, async (sheet) => {
+    if (cancelled()) throw new Cancelled()
+    const w = sheet.offsetWidth
+    const h = sheet.offsetHeight
+    const canvas = await domToCanvas(sheet, { scale: 2, backgroundColor: '#ffffff' })
+    const png = await pdf.embedPng(await canvasBytes(canvas, 'image/png'))
+    // fit the sheet into the A4 margins (a month with many notes is scaled down)
+    const k = Math.min(boxW / w, boxH / h)
+    const page = pdf.addPage([A4.w, A4.h])
+    page.drawImage(png, { x: MARGIN, y: A4.h - MARGIN - h * k, width: w * k, height: h * k })
+  })
 }
 
 // ---------- bookmarks ----------

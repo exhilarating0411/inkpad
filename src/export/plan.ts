@@ -17,7 +17,12 @@ export interface ExportRequest {
   /** used for the file name and the PDF's title */
   title: string
   nodes: ExportNode[]
+  /** the calendar instead of pages */
+  calendar?: boolean
 }
+
+/** The calendar: a page per month, then the statistics. */
+export const calendarExport = (): ExportRequest => ({ title: 'Calendar', nodes: [], calendar: true })
 
 function pageNodes(sectionId: string, parentId: string | null, kids = childMap(sectionId)): ExportNode[] {
   return (kids.get(parentId) ?? []).map((p) => ({

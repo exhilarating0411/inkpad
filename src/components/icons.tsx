@@ -111,6 +111,13 @@ export const Icons = {
       <path d="M14 3v4h4M9 12h6M9 16h6" />
     </Svg>
   ),
+  calendar: (
+    <Svg>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" />
+      <circle cx="12" cy="15.2" r="2.2" />
+    </Svg>
+  ),
   folder: (
     <Svg>
       <path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />

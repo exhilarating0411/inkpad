@@ -54,6 +54,18 @@ Tap **+** → **Document** for formal writing in Markdown:
 - Enter continues lists; Ctrl/⌘+B, I and K for bold, italic and link
 - **⤓ .md** downloads the Markdown file; **Print / PDF** prints only the document (choose “Save as PDF”; the browser keeps the text selectable)
 
+## Calendar
+
+A small calendar at the bottom of the page list keeps track of things day by day (a habit, a symptom, a cycle). There is one calendar for all notebooks; it syncs with the notes but is not a page. When the page list is hidden, the calendar button in the top bar opens it.
+
+- Tap a day: a strip of colour circles appears under it; tap a circle to mark the day, ✎ for a short note. A marked day gets a ring around its date, split into one arc per item.
+- Tap an item under the calendar to mark several days in a row: tap or drag across days, then tap the item again.
+- ‹ › page through the months; tap the month to come back to this one. Weeks start on Sunday.
+- **⋯ → Edit items**: add, rename, recolour or remove items. An item shows from the month it was added; removing it hides it from the month shown on, and earlier months keep it. So every new month simply carries on.
+- **⋯ → Statistics**: days per item and month (darker = more often), and for each item the total, the average per month, the last time, the average gap and how long it lasts, with a strip of every day. Choose the last 3 or 6 months, this year or everything.
+- **⋯ → Export as PDF**: a page per month (with the notes), then the statistics.
+- “Today” comes from the device's clock, so it works offline; marks are stored as dates, so every device shows them on the same day.
+
 ## Sync (phase 3)
 
 Notes sync through a **private** GitHub repository; the app itself is published on GitHub Pages.

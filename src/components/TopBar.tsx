@@ -20,6 +20,7 @@ import ThemeMenu from './ThemeMenu'
 import { ActionMenu, PickDialog, SectionDialog, menuAt, useWorkspaceVersion, type OpenMenu } from './Menu'
 import { Icons } from './icons'
 import { notebookExport, sectionExport, type ExportRequest } from '../export/plan'
+import { CalendarButton } from '../calendar/CalendarWidget'
 
 interface Props {
   notebookId: string
@@ -169,6 +170,7 @@ export default function TopBar(props: Props) {
           {Icons.plus}
         </button>
       </div>
+      {!props.treeOpen && <CalendarButton onExport={props.onExport} />}
       <button className="tbtn" aria-label="Search" title="Search (Ctrl/⌘+K)" onClick={props.onSearch}>
         {Icons.search}
       </button>
