@@ -16,7 +16,7 @@ import { TABLE, cellKey } from './table'
  */
 const outlines = new WeakMap<number[], Map<string, string>>()
 function outlineOf(el: StrokeElement): string {
-  const key = `${el.size}|${el.highlighter ? 1 : 0}|${el.pressure ? 1 : 0}`
+  const key = `${el.size}|${el.highlighter ? 1 : 0}|${el.uniform ? 1 : 0}`
   let byStyle = outlines.get(el.points)
   if (!byStyle) outlines.set(el.points, (byStyle = new Map()))
   let d = byStyle.get(key)
@@ -34,6 +34,7 @@ export const StrokePath = memo(function StrokePath({ el, ox = 0, oy = 0, scale }
     : tx || ty
       ? `translate(${tx} ${ty})`
       : undefined
+  if (el.uniform) return <path d={d} fill="none" stroke={inkColor(el.color)} strokeWidth={el.size} transform={transform} />
   return <path d={d} style={{ fill: inkColor(el.color) }} opacity={el.highlighter ? 0.35 : 1} transform={transform} />
 })
 

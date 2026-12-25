@@ -6,24 +6,24 @@ import { INK, inkColor } from '../theme'
 import type { Paper } from '../paper'
 import PaperMenu from './PaperMenu'
 
-export const PEN_COLORS = [INK, '#2563eb', '#dc2626', '#16a34a', '#7c3aed', '#ea580c']
-export const HL_COLORS = ['#facc15', '#4ade80', '#38bdf8', '#f472b6', '#fb923c']
+// Six swatches per row. Keep the original hex values so existing selections
+// still match. The first colour in each palette is the default for new users.
+const PEN_NAMES = {
+  [INK]: 'Black', '#475569': 'Slate', '#9299a5': 'Grey', '#955e43': 'Brown', '#234779': 'Navy', '#4f46b5': 'Indigo',
+  '#dc2626': 'Red', '#ea580c': 'Orange', '#ca8a04': 'Gold', '#16a34a': 'Green', '#2563eb': 'Blue', '#7c3aed': 'Purple',
+  '#db2777': 'Rose', '#f76658': 'Coral', '#84b51e': 'Lime', '#0d9488': 'Teal', '#089aca': 'Cyan', '#c43dcc': 'Magenta',
+  '#fb91b9': 'Pink', '#ffb477': 'Peach', '#f5cf47': 'Lemon', '#5fd8ae': 'Mint', '#6bbdfc': 'Sky blue', '#b69afa': 'Lavender',
+}
+const HL_NAMES = {
+  '#facc15': 'Yellow', '#fb923c': 'Orange', '#f472b6': 'Pink', '#ac83fa': 'Purple', '#38bdf8': 'Blue', '#4ade80': 'Green',
+  '#f6f442': 'Lemon', '#ff6868': 'Coral', '#ed49d6': 'Magenta', '#7886ff': 'Periwinkle', '#18d4c1': 'Turquoise', '#a3e635': 'Lime',
+}
+export const PEN_COLORS = Object.keys(PEN_NAMES)
+export const HL_COLORS = Object.keys(HL_NAMES)
+const COLOR_NAMES: Record<string, string> = { ...PEN_NAMES, ...HL_NAMES }
 /** the colours always on the toolbar; the others are one tap away under the rainbow button */
 const PEN_QUICK = [INK, '#dc2626', '#2563eb']
 const HL_QUICK = ['#facc15', '#4ade80', '#38bdf8']
-const COLOR_NAMES: Record<string, string> = {
-  [INK]: 'Black',
-  '#2563eb': 'Blue',
-  '#dc2626': 'Red',
-  '#16a34a': 'Green',
-  '#7c3aed': 'Purple',
-  '#ea580c': 'Orange',
-  '#facc15': 'Yellow',
-  '#4ade80': 'Green',
-  '#38bdf8': 'Blue',
-  '#f472b6': 'Pink',
-  '#fb923c': 'Orange',
-}
 export const PEN_SIZES = [1, 1.5, 2, 4, 7]
 const PEN_SIZE_NAMES = ['Extra fine', 'Fine', 'Thin', 'Medium', 'Thick']
 const HL_SIZE_NAMES = ['Thin', 'Medium', 'Thick']
@@ -64,8 +64,7 @@ export const TOOLS: { id: Tool; label: string; key: string }[] = [
 ]
 const ALT = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌥' : 'Alt+'
 
-/** one row of swatches in the colour panel */
-const pickerWidth = (n: number) => n * 38 + 26
+const PICKER_WIDTH = 6 * 44 + 26 // six touch targets plus padding and borders
 
 /**
  * A few common colours plus a rainbow button with all of them, so the toolbar
@@ -80,8 +79,7 @@ function ColorPicker({ colors, quick, value, label, onPick, keepTextFocus }: {
   onPick(c: string): void
   keepTextFocus?: boolean
 }) {
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null)
-  const width = pickerWidth(colors.length)
+  const [at, setAt] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null)
   const focus = keepTextFocus ? keepFocus : {}
   const shown = quick.includes(value) || !colors.includes(value) ? quick : [...quick, value]
   const name = (c: string) => COLOR_NAMES[c] ?? c
@@ -112,13 +110,19 @@ function ColorPicker({ colors, quick, value, label, onPick, keepTextFocus }: {
         onClick={(e) => {
           if (at) return setAt(null)
           const r = e.currentTarget.getBoundingClientRect()
-          setAt({ x: Math.max(8, Math.min(r.left - width / 2 + r.width / 2, window.innerWidth - width - 8)), y: r.bottom + 6 })
+          const width = Math.min(PICKER_WIDTH, window.innerWidth - 16)
+          const left = Math.max(8, Math.min(r.left + (r.width - width) / 2, window.innerWidth - width - 8))
+          // Leave the last row accessible above a tablet's on-screen keyboard.
+          const viewport = window.visualViewport
+          const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight
+          const top = Math.max(viewport?.offsetTop ?? 0, Math.min(r.bottom + 6, bottom - 104))
+          setAt({ left, top, width, maxHeight: bottom - top - 8 })
         }}
       />
       {at && (
         <>
           <div className="menu-scrim" {...focus} onClick={() => setAt(null)} />
-          <div className="paper-menu color-menu" style={{ left: at.x, top: at.y, width }} role="dialog" aria-label={label}>
+          <div className="paper-menu color-menu" style={at} role="dialog" aria-label={label}>
             {colors.map((c) => swatch(c, true))}
           </div>
         </>

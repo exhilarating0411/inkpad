@@ -17,7 +17,10 @@
  * The bookmarks follow notebook → section → page → sub-page.
  */
 import * as Y from 'yjs'
-import { PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRef, rgb, type PDFPage } from 'pdf-lib'
+import {
+  LineCapStyle, LineJoinStyle, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRef,
+  popGraphicsState, pushGraphicsState, rgb, setLineJoin, type PDFPage,
+} from 'pdf-lib'
 import { createContext, destroyContext, domToCanvas } from 'modern-screenshot'
 import { withCalendarSheets } from '../calendar/print'
 import type { CanvasElement, ImageElement, PageMeta, StrokeElement, TableElement, TextElement } from '../store/types'
@@ -219,6 +222,7 @@ async function addCanvas(pdf: PDFDocument, meta: PageMeta, elements: CanvasEleme
     const png = await pdf.embedPng(await textPng(l, w, !t.color ? TEXT_COLOUR : t.color === INK ? '#1f1f1f' : t.color, 4))
     page.drawImage(png, { x: px(t.x + TB.left), y: py(t.y + TB.top + h), width: w * k, height: h * k })
   }
+  page.pushOperators(pushGraphicsState(), setLineJoin(LineJoinStyle.Round))
   for (const s of strokes) {
     const d = strokePathExplicit(s.points, strokeOptions(s))
     if (!d) continue
@@ -226,10 +230,12 @@ async function addCanvas(pdf: PDFDocument, meta: PageMeta, elements: CanvasEleme
       x: MARGIN + (s.dx - x0) * k,
       y: top - (s.dy - y0) * k,
       scale: k,
-      color: colour(s.color),
-      opacity: s.highlighter ? 0.35 : 1,
+      ...(s.uniform
+        ? { borderColor: colour(s.color), borderWidth: s.size, borderLineCap: LineCapStyle.Round }
+        : { color: colour(s.color), opacity: s.highlighter ? 0.35 : 1 }),
     })
   }
+  page.pushOperators(popGraphicsState())
 }
 
 /** Paper colour and pattern, lined up with the page the same way as on screen. */

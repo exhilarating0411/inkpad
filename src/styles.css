@@ -265,11 +265,42 @@ button {
   outline-offset: 2px;
 }
 
-.color-menu {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 4px;
+.paper-menu.color-menu {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 12px;
+}
+
+/* Keep the whole cell tappable, including the space around the colour. */
+.color-menu .swatch {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  margin: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.color-menu .swatch::before {
+  content: '';
+  width: min(32px, 80%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.25);
+}
+
+.color-menu .swatch.active {
+  outline: none;
+}
+
+.color-menu .swatch.active::before {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .size {

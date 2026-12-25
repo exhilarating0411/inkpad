@@ -3,7 +3,7 @@ import { nanoid } from 'nanoid'
 import type { CanvasElement, ImageElement, StrokeElement, TableElement, TextElement, Tool, Viewport } from '../store/types'
 import { LOCAL, TYPING, openPage } from '../store/workspace'
 import { storeImage } from '../store/images'
-import { PREDICT_MS, computeBBox, recentPointAt, strokeOptions, strokePath } from './ink'
+import { PREDICT_MS, computeBBox, isIPadPen, recentPointAt, strokeOptions, strokePath } from './ink'
 import {
   elementBounds,
   elementInLasso,
@@ -85,6 +85,7 @@ type Gesture =
       size: number
       highlighter: boolean
       pressure: boolean
+      uniform?: true
     }
   | { kind: 'erase'; pointerId: number }
   | { kind: 'pan'; pointerId: number; lastX: number; lastY: number; startX: number; startY: number; moved: boolean; tap?: 'clear' | 'text' | 'eraser-toggle' }
@@ -800,19 +801,25 @@ export default function Canvas(props: Props) {
         if (fingerPans) return startPan('eraser-toggle')
         const hl = tool === 'highlighter'
         const isPen = e.pointerType === 'pen'
+        const uniform = !hl && isIPadPen(e.pointerType, navigator)
+        const color = hl ? ink.hlColor : ink.penColor
         gesture.current = {
           kind: 'draw',
           pointerId: e.pointerId,
           points: [round1(w.x), round1(w.y), isPen ? e.pressure || 0.5 : 0.5],
           times: [e.timeStamp],
           firstPressureMissing: isPen && !e.pressure,
-          color: hl ? ink.hlColor : ink.penColor,
+          color,
           size: hl ? ink.hlSize : ink.penSize,
           highlighter: hl,
           pressure: isPen && !hl,
+          uniform: uniform || undefined,
         }
         const path = livePathRef.current!
-        path.style.fill = inkColor(hl ? ink.hlColor : ink.penColor)
+        // The same preview path is reused when switching between tools.
+        path.style.fill = uniform ? 'none' : inkColor(color)
+        path.style.stroke = uniform ? inkColor(color) : 'none'
+        path.style.strokeWidth = uniform ? String(ink.penSize) : ''
         path.setAttribute('opacity', hl ? '0.35' : '1')
         noteInk(true)
         scheduleLive()
@@ -899,6 +906,9 @@ export default function Canvas(props: Props) {
             if (g.pressure) g.points[again + 2] = pressure
             continue
           }
+          // A delayed Pencil correction can be older than our coordinate
+          // window. Don't backtrack, but keep distinct points with equal times.
+          if (g.uniform && ev.timeStamp < g.times[g.times.length - 1]) continue
           g.points.push(x, y, pressure)
           g.times.push(ev.timeStamp)
         }
@@ -982,6 +992,7 @@ export default function Canvas(props: Props) {
           size: g.size,
           highlighter: g.highlighter,
           pressure: g.pressure,
+          ...(g.uniform && { uniform: g.uniform }),
           dx: 0,
           dy: 0,
           bbox: computeBBox(g.points),
@@ -1439,7 +1450,7 @@ export default function Canvas(props: Props) {
         {/* A large drawing area around the origin rather than a 1×1 one with the ink overflowing it:
             with everything outside its box, Chrome sorted every stroke into layers again on each
             scroll step (about 30 ms per frame on a page of 1500 strokes). Coordinates are unchanged. */}
-        <svg className="ink" width={INK_AREA} height={INK_AREA} style={{ left: -INK_AREA / 2, top: -INK_AREA / 2 }}>
+        <svg className="ink" strokeLinecap="round" strokeLinejoin="round" width={INK_AREA} height={INK_AREA} style={{ left: -INK_AREA / 2, top: -INK_AREA / 2 }}>
           <g transform={`translate(${INK_AREA / 2} ${INK_AREA / 2})`}>
             {strokes.map((el) => {
               const o = offsetFor(el.id)

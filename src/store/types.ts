@@ -65,6 +65,8 @@ export interface StrokeElement extends ElementBase {
   highlighter: boolean
   /** true when pressure came from a real pen (Apple Pencil, Surface Pen) */
   pressure: boolean
+  /** Draw the centreline at a fixed width. Absent on older, filled-outline strokes. */
+  uniform?: true
   /** translation applied when the stroke is moved */
   dx: number
   dy: number

@@ -208,8 +208,16 @@ export async function renderPng(elements: CanvasElement[], bounds: Rect): Promis
       ctx.save()
       ctx.translate(el.dx, el.dy)
       ctx.globalAlpha = el.highlighter ? 0.35 : 1
-      ctx.fillStyle = el.color === INK ? '#1f1f1f' : el.color
-      ctx.fill(new Path2D(d))
+      const color = el.color === INK ? '#1f1f1f' : el.color
+      if (el.uniform) {
+        ctx.strokeStyle = color
+        ctx.lineWidth = el.size
+        ctx.lineCap = ctx.lineJoin = 'round'
+        ctx.stroke(new Path2D(d))
+      } else {
+        ctx.fillStyle = color
+        ctx.fill(new Path2D(d))
+      }
       ctx.restore()
     }
     return await new Promise<Blob | null>((resolve) => c.toBlob(resolve, 'image/png'))

@@ -1,6 +1,11 @@
 import { getStroke } from 'perfect-freehand'
 import type { StrokeElement } from '../store/types'
 
+/** iPadOS can request desktop sites and identify itself as a touch-capable Mac. */
+export function isIPadPen(pointerType: string, device: Pick<Navigator, 'userAgent' | 'maxTouchPoints'>): boolean {
+  return pointerType === 'pen' && (/iPad/.test(device.userAgent) || (/Macintosh/.test(device.userAgent) && device.maxTouchPoints > 1))
+}
+
 /**
  * Shape of a stroke. Computed when drawing, not stored, so a change here also
  * applies to everything written before.
@@ -9,9 +14,9 @@ import type { StrokeElement } from '../store/types'
  * pressure used to make thin lines that looked grey). A little streamline
  * steadies the line without letting it trail far behind the pen.
  */
-export function strokeOptions(s: Pick<StrokeElement, 'size' | 'highlighter' | 'pressure'>, last = true) {
+export function strokeOptions(s: Pick<StrokeElement, 'size' | 'highlighter' | 'pressure' | 'uniform'>, last = true) {
   if (s.highlighter) return { size: s.size, thinning: 0, smoothing: 0.5, streamline: 0.4, simulatePressure: false, last }
-  return { size: s.size, thinning: 0, smoothing: 0.5, streamline: 0.2, simulatePressure: false, last }
+  return { size: s.size, thinning: 0, smoothing: 0.5, streamline: 0.2, simulatePressure: false, last, uniform: s.uniform }
 }
 
 /** The live line is drawn this many milliseconds ahead of the pen, guessed from its movement. */
@@ -108,6 +113,7 @@ export function withoutRepeats(flat: number[]): number[] {
 }
 
 export function strokePath(flat: number[], opts: ReturnType<typeof strokeOptions>): string {
+  if (opts.uniform) return centreline(flat)
   return outlineToPath(getStroke(smoothTriples(withoutRepeats(flat)), opts))
 }
 
@@ -116,6 +122,30 @@ export function strokePath(flat: number[], opts: ReturnType<typeof strokeOptions
  * toFixed, which made opening a page of handwriting slow; trailing zeros are simply left out.)
  */
 const r2 = (n: number) => Math.round(n * 100) / 100
+
+/**
+ * Dense Pencil samples can make the two sides of a filled outline cross and
+ * leave pinholes, even with pressure thinning off. Stroke a single open path
+ * with round caps and joins instead. Use the same geometry for screen and PDF.
+ */
+function centreline(flat: number[]): string {
+  const points = smoothTriples(withoutRepeats(flat))
+  if (!points.length) return ''
+  let d = `M${r2(points[0][0])},${r2(points[0][1])}`
+  // A tiny segment makes a round dot even in renderers that skip zero-length lines.
+  if (points.length === 1) return d + 'l0.01,0'
+  // A symmetric 1:2:1 average cancels alternating subpixel jitter without
+  // trailing the tip. Limit the shift at corners and leave both endpoints exact.
+  const last = points.length - 1
+  for (let i = 1; i < last; i++) {
+    const [x, y] = points[i]
+    const dx = points[i - 1][0] + points[i + 1][0] - 2 * x
+    const dy = points[i - 1][1] + points[i + 1][1] - 2 * y
+    const weight = 0.25 / Math.max(1, Math.hypot(dx, dy))
+    d += `L${r2(x + weight * dx)},${r2(y + weight * dy)}`
+  }
+  return d + `L${r2(points[last][0])},${r2(points[last][1])}`
+}
 
 /** Converts perfect-freehand's outline polygon into a smooth SVG path. */
 function outlineToPath(points: number[][]): string {
@@ -140,6 +170,7 @@ function outlineToPath(points: number[][]): string {
  * reader does not handle chained T commands.
  */
 export function strokePathExplicit(flat: number[], opts: ReturnType<typeof strokeOptions>): string {
+  if (opts.uniform) return centreline(flat)
   const points = getStroke(smoothTriples(withoutRepeats(flat)), opts)
   const len = points.length
   if (len < 4) return ''

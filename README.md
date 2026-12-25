@@ -1,132 +1,134 @@
+<img src="public/icons/icon-192.png" width="72" height="72" alt="">
+
 # NeatNotes
 
-A small OneNote-style notes app that runs in the browser and installs as an app on Windows, Mac, iPad and iPhone.
+用手写笔画一张图，在旁边贴上照片、打几行字，或者另开一页用 Markdown 整理成文档。NeatNotes 会自动把笔记保存在当前设备上，**无需注册即可开始使用**。
 
-## Features (phase 1)
+**[打开 NeatNotes](https://exhilarating0411.github.io/inkpad/)**　·　[下载 Windows 版](https://github.com/exhilarating0411/inkpad/releases/latest)　·　[English guide](README.en.md)
 
-- Free canvas pages: scroll and zoom anywhere
-- **Pen** and **highlighter**; the pen writes like a gel pen (even width, no pressure variation) and is drawn slightly ahead of the pencil tip to feel more direct. Lines stay round even when the device sends pen positions less often (gaps are filled along a curve), and sync waits for a pause in writing before doing its heavier work
-- **Palm rejection**: once a pen is used, fingers scroll and pinch instead of drawing (toggle with the ✋ button)
-- **Double-tap with a finger** to switch pen ⇄ eraser (Safari doesn't let web apps see the Apple Pencil's own double-tap)
-- **Tool shortcuts**: **Alt+1 … Alt+5** (⌥1 … ⌥5 on Mac/iPad) pick Select, Pen, Highlighter, Eraser and Text in toolbar order, also while typing in a text box. Outside a text box V, P, H, E and T work too.
-- **Colours**: the toolbar shows black (white on dark paper), red and blue for the pen and text, and yellow, green and blue for the highlighter; the rainbow button opens all colours.
-- **Text boxes**: pick the **T** tool and click anywhere to type. A new box is as wide as fits on screen (up to 640 px). Drag the grey bar on top to move a box. Pick a colour and size (small, medium or large) for each box.
-- **Tables**: the table button puts a 3 × 3 table in the middle of the screen, with the cursor in its first cell. The first row is the header (bold, shaded). **Tab** / **Shift+Tab** go to the next / previous cell, Tab in the last cell adds a row, and ↑ / ↓ at the start / end of a cell go to the cell above / below. While a cell has the cursor, the bar above the table inserts rows above or below and columns left or right, or deletes the row or column. Drag a column border to make it wider or narrower, the grey bar on top to move the table, and its corner handle (Select tool) to make the whole table wider or narrower. The text colour and size buttons work on tables too. Copying a table also gives tab-separated text, so it pastes into Excel or Numbers as cells; pasting cells copied from a spreadsheet makes a new table. Each cell is saved and synced on its own, so editing different cells on two devices keeps both. Older app versions cannot show tables: update every device first.
-- **Images**: paste (Ctrl/⌘+V or the clipboard button), insert from file or photos, or drag and drop. Move and resize them freely.
-  The paste button reads the clipboard directly (Safari shows a small **Paste** bubble to tap). Only if that is refused, it opens a "Paste here" box: tap it and choose Paste.
-- **Select tool**: draw a loop around handwriting to select it (a lasso; a straight drag selects a rectangle instead), or tap a line, picture or text box. Drag inside the selection to move it. Drag the round handle at its bottom-right corner to make it bigger or smaller: handwriting keeps its shape and its lines get thicker or thinner with it, typed text changes size too (undo with Ctrl/⌘+Z). A single picture or text box keeps its own handle (a text box then only gets wider or narrower and rewraps).
-- **Copy, cut, paste, duplicate**: the bar above a selection (Copy · Cut · Duplicate · Delete), or Ctrl/⌘+C, X, V, D. Pasting into this app gives real ink again (also on another page, or another Apple device through Universal Clipboard); pasting into other apps (chat, Word, Notes…) gives a picture of the selection, plus any typed text.
-- Undo and redo, multiple pages, and everything is saved on the device (IndexedDB), so it works offline
-- **Paper**: the page button in the toolbar sets each handwriting page's colour (white, cream, yellow, green, blue, purple, pink, gray) and pattern (plain, dots, grid or lines). New pages use the paper picked last. PDF export keeps it.
-- **Light / Dark / Auto** theme (the ◐ button, top right). Black ink and text turn white on dark paper; printing is always light.
-- The **version** (build time · commit) is shown at the bottom of the page list. When a newer version is online it says so; close the app completely and open it again to update (on iPad, twice).
+[安装](#安装) · [写第一篇笔记](#写第一篇笔记) · [整理与搜索](#整理与搜索) · [日历](#日历) · [导出](#导出) · [多设备同步](#多设备同步) · [常见问题](#常见问题)
 
-## Organising pages
+## 安装
 
-Like OneNote: **notebooks → sections → pages → sub-pages**.
+| 设备 | 如何开始 |
+| --- | --- |
+| 电脑浏览器 | 在 Windows、macOS 或 Linux 上[打开网页版](https://exhilarating0411.github.io/inkpad/)，收藏网址即可。 |
+| Windows 桌面版 | 在[最新版本](https://github.com/exhilarating0411/inkpad/releases/latest)的 **Assets** 下下载 `NeatNotes-Setup-版本号.exe` 并运行。首次打开时选择笔记文件夹，默认建议为“文档”下的 `NeatNotes`。 |
+| 安卓手机或平板 | 用 **Chrome** 打开[网页版](https://exhilarating0411.github.io/inkpad/)，点右上角 **⋮ → 安装并创建快捷方式 → 安装**，按提示完成。以后可从主屏幕启动。目前提供可安装的网页应用（PWA），暂无独立 APK。[Chrome 安装说明](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&hl=zh-Hans) |
+| iPhone 或 iPad | 用 **Safari** 打开[网页版](https://exhilarating0411.github.io/inkpad/)，点 **共享 → 添加到主屏幕**。如果看到“作为网页 App 打开”，请开启后点“添加”。[Apple 安装说明](https://support.apple.com/zh-cn/guide/iphone/iphea86e5236/ios) |
 
-- **Notebooks**: the 📓 button at the top left switches notebooks and creates, renames, exports or deletes them.
-- **Sections** are the small coloured tabs along the top (e.g. Probability, Calculus, Linear Algebra). **+** adds one. Tap the open tab again (or right-click any tab) to rename it, change its colour, move it left/right or to another notebook, export it, or delete it.
-- **Pages** of the open section are listed on the left; the ▯ button at the top left hides the list while writing. On narrow screens the list slides over the page.
-- **Sub-pages**, up to 3 levels. ▾ / ▸ collapses and expands a page's sub-pages (remembered on each device). Drag the ≡ handle up/down to reorder, sideways to nest or un-nest, or onto a section tab to move the page there. The ⋯ menu also has **Add sub-page**, **Make sub-page**, **Promote** and **Move to section…**.
-- Deleting a page keeps its sub-pages (they move up one level). Deleting a section or notebook deletes its pages.
-- **Search** (🔍 or Ctrl/⌘+K) looks in the open notebook; one tap widens it to all notebooks. It finds titles, typed text boxes, tables and documents (not handwriting). With an empty search box it shows the recently edited pages.
-- Older data with folders is converted automatically: each top-level folder becomes a section, a sub-folder becomes a page with its pages as sub-pages, and pages outside folders go to an “Unsorted” section.
+**出门前想离线使用？** 先联网打开一次应用。若笔记来自其他设备，等下载完成，再打开需要的页面，确认图片已显示。可以临时断网重开一次，检查要用的内容。
 
-## Export to PDF
+> **请留意笔记存放位置。** 网页版的笔记保存在当前浏览器中，清除网站数据可能丢失未同步的内容。Windows 桌面版使用你选定的文件夹。即使在同一台电脑上，两者也不会自动共享笔记。想在两边接着写，请设置[多设备同步](#多设备同步)。
 
-Export a page (with its sub-pages), a section or a whole notebook from its menu. The PDF is made on the device and downloaded directly (on iPad: **Share / Save to Files**).
+## 写第一篇笔记
 
-- Handwriting stays sharp vector ink; each handwriting page becomes one PDF page as big as its content, so nothing is cut.
-- Documents are laid out like the preview (formulas, tables, pictures) on A4 pages, broken between paragraphs.
-- Bookmarks follow notebook → section → page → sub-page.
-- Typed text, tables and documents are embedded as high-resolution images, so any language works but the text cannot be selected in the PDF.
+第一次打开时，点页面上方的 **My first page**，把标题改成“周一课堂笔记”。选一支笔写几个字，再点 **T**，在空白处点一下，输入“下周交作业”。下次搜索“作业”就能找到这一页。
 
-## Documents (phase 2)
+要再建一页，点左上角的侧栏按钮展开页面列表，点**列表顶部的 ＋**。界面目前使用英文，可以按下面的名称选择。
 
-Tap **+** → **Document** for formal writing in Markdown:
+| 想做什么 | 选择哪种页面 |
+| --- | --- |
+| 手写、画图、在照片上做标记，或把表格和文字摆在一起 | **Handwriting page**（手写页） |
+| 用键盘写长文，排版标题、公式和待办清单 | **Document**（Markdown 文档） |
 
-- Write / Split / Preview views; the source itself shows headings, bold and italics
-- Toolbar for headings, bold, italic, strikethrough, code, lists, checklists, quotes, links, tables, code blocks and dividers
-- Math with KaTeX: `$E=mc^2$` inline, `$$ ... $$` as a block
-- Pictures: picture button, paste or drag and drop (stored on the device as `inkpad-img:` links)
-- Tick checkboxes directly in the preview
-- Enter continues lists; Ctrl/⌘+B, I and K for bold, italic and link
-- **⤓ .md** downloads the Markdown file; **Print / PDF** prints only the document (choose “Save as PDF”; the browser keeps the text selectable)
+### 手写页
 
-## Calendar
+- **写字与擦除**　选 **Pen** 或 **Highlighter**，点大小不同的圆点调整粗细。**Eraser** 会擦除碰到的整条笔画，误擦时点撤销。
+- **换颜色**　点工具栏上的色块切换常用色，点彩虹按钮展开调色板。笔和文字有 24 色，荧光笔有 12 色。选中的扩展色会临时显示在常用色旁边，三种工具分别记住上次的选择。
+- **移动与缩放**　用双指捏合缩放，点工具栏的百分比恢复默认缩放。电脑上可按住空格拖动画布，按住 Ctrl 或 ⌘ 滚动鼠标滚轮缩放。
+- **用手写笔**　识别到手写笔后，默认用笔写字、用手指拖动画布。在笔或荧光笔模式下，用手指双击可切换橡皮。想用手指写字时，点工具栏的手指按钮。
+- **Apple Pencil**　在 iPad 上用 **Pen** 写字时，笔画保持选定的粗细。新版等宽效果只应用于新写的笔画。想在电脑上看到同样的效果，请将桌面版也更新到 1.1.1 或更高版本。
+- **移动内容**　选 **Select & move**，圈住笔迹或点选图片，拖动选区移动，拖右下角手柄缩放。用 **Duplicate** 快速复制一份，或选 **Copy** 后切到另一页粘贴。
+- **添加文字和图片**　拖文本框上边的灰条可移动它。点图片按钮从相册或文件中选择图片，也可以直接粘贴或拖入。若出现 **Paste here**，点输入框再选“粘贴”。
+- **插入表格**　点表格按钮新建 3 × 3 表格。点进单元格，上方会出现增删行列的按钮。拖动列边界调整宽度，在最后一格按 Tab 可新增一行。也可以从电子表格复制多行多列，粘贴到画布空白处。
+- **换纸张和主题**　点 **Paper** 选择纸色和空白、点阵、方格或横线。右上角 **Theme** 可切换浅色、深色或跟随系统。
 
-A small calendar at the bottom of the page list keeps track of things day by day (a habit, a symptom, a cycle). There is one calendar for all notebooks; it syncs with the notes but is not a page. When the page list is hidden, the calendar button in the top bar opens it.
+### Markdown 文档
 
-- Tap a day: a strip of colour circles appears under it; tap a circle to mark the day, ✎ for a short note. A marked day gets a ring around its date, split into one arc per item.
-- Tap an item under the calendar to mark several days in a row: tap or drag across days, then tap the item again.
-- ‹ › page through the months; tap the month to come back to this one. Weeks start on Sunday.
-- **⋯ → Edit items**: add, rename, recolour or remove items. An item shows from the month it was added; removing it hides it from the month shown on, and earlier months keep it. So every new month simply carries on.
-- **⋯ → Statistics**: days per item and month (darker = more often), and for each item the total, the average per month, the last time, the average gap and how long it lasts, with a strip of every day. Choose the last 3 or 6 months, this year or everything.
-- **⋯ → Export as PDF**: a page per month (with the notes), then the statistics.
-- “Today” comes from the device's clock, so it works offline; marks are stored as dates, so every device shows them on the same day.
+选 **Write** 专心输入，选 **Split** 边写边看，选 **Preview** 查看排版。可以直接用工具栏添加标题、列表、公式、图片和表格，也可以把这段示例粘贴到编辑区。
 
-## Sync (phase 3)
+```markdown
+# 周一课堂笔记
 
-Notes sync through a **private** GitHub repository; the app itself is published on GitHub Pages.
+今天复习了质能关系 $E=mc^2$。
 
-- Tap the sync line at the bottom of the page list → enter your GitHub user name, the notes repository and an access token.
-- Every device keeps a full copy and works offline. Changes are uploaded about 1.5 s after you stop writing and when you switch away from the app; other devices look for changes every 5 s while open, so an edit usually shows up elsewhere within about 5 s.
-- GitHub allows about 500 writes an hour. Each upload costs 3, and uploads are spaced to stay well below the limit: short pauses upload at once, long continuous writing uploads about every half minute. If GitHub still asks to slow down, the app waits as long as asked and continues by itself.
-- Each upload is a new small file, so devices never overwrite each other; edits from different devices are merged (text written on two devices is kept from both).
-- A page stays marked for upload until GitHub has really received it, so a sync cut off by closing the tab is redone next time. On every start the app also compares each page with what GitHub has and uploads anything missing.
-- The sync line (and the dot at the top right) shows how many pages are **not uploaded yet**; the dot turns amber while anything is waiting.
-- Many small files are merged into one snapshot automatically to keep the repository small.
-
-Repository layout: `v2/workspace/` (page list), `v2/pages/<id>/` (page contents), `images/` (pictures). Older app versions wrote `workspace/` and `pages/`; those files are still read and are merged into `v2/` over time. Update every device: an older version does not see changes stored in `v2/`.
-
-## Run it
-
-```bash
-npm install
-npm run dev      # http://localhost:5173 , also prints a Network address for other devices on your Wi-Fi
-npm run build    # production build in dist/
+- [x] 整理课堂笔记
+- [ ] 完成课后练习
 ```
 
-## Windows app
+在预览里点复选框就能勾选任务。编辑器中按 Ctrl/⌘ + B 加粗、Ctrl/⌘ + I 斜体、Ctrl/⌘ + K 插入链接。
 
-NeatNotes is also a Windows program that keeps the notes as **ordinary files in a folder you choose** instead of in the browser. It is the same app (same features, same GitHub sync), so the Windows program, the website and the iPad all stay in sync.
+## 整理与搜索
 
-- **Install**: download `NeatNotes-Setup-x.y.z.exe` from the [releases](https://github.com/exhilarating0411/inkpad/releases) and run it. It installs for your Windows user only (no administrator needed). Windows may warn about an unknown publisher (the app is not code-signed): choose *More info → Run anyway*.
-- **Notes folder**: on first start NeatNotes asks where to keep the notes (suggested: `Documents\NeatNotes`). To use notes you already have, choose their folder. Change it later in the sync settings (the line at the bottom of the page list) → *Change…*: to an empty folder the notes are moved; to a folder that already has NeatNotes notes you can combine both or use only those.
-- The folder has the same layout as the GitHub notes repository (`v2\…`, `images\…`). Every change is a new file and existing files are never changed, so the folder can be backed up at any time or kept in OneDrive: files that arrive from another computer appear in the open pages. This computer's own sync bookkeeping and the (encrypted) GitHub token stay in `%AppData%\NeatNotes`.
-- **Updates**: NeatNotes looks for a new version on start and every few hours, downloads it in the background and shows *Restart to update*; otherwise it is installed the next time NeatNotes is closed.
+例如，可以建一本“大学课程”，在里面建“数学”和“物理”两个分区，再把“课后练习”放到“第一讲”下面。
 
-For development:
+1. **笔记本**　点左上角的笔记本名称，选 **New notebook** 新建，或点已有名称切换。
+2. **分区**　点顶部彩色标签旁的 **＋** 新建分区。再点一次当前标签，用 **Rename / colour…** 改名或改色。
+3. **页面**　点页面旁的 **⋯ → Add sub-page** 新建子页。拖动 **≡** 调整顺序，左右拖动改变层级，最多三级。跨分区移动可选 **Move to section…**。
+4. **搜索**　点右上角的放大镜。留空可看最近编辑的页面，输入关键词后可选 **Search all notebooks**。搜索覆盖标题、文本框、表格和文档，暂时无法识别手写或图片中的文字。
 
-```bash
-npm run desktop        # build the page and run the app
-npm run desktop:dev    # run the app on the Vite dev server (start `npx vite --port 5199` first)
-npm run desktop:package  # make the installer in release/
-```
+> 删除单页会保留其子页并将它们上移一级。删除整个分区或笔记本会一起删除里面的页面。删除会同步到其他设备，应用内没有回收站。
 
-(In VS Code's terminal run `set ELECTRON_RUN_AS_NODE=` first.) A new version is released by setting `version` in `package.json` and pushing a matching tag (`git tag v1.0.1 && git push origin v1.0.1`): GitHub Actions builds the installer and publishes the release, and installed apps update from it.
+## 日历
 
-## Shortcuts
+在页面列表下方找到日历。收起侧栏时，可点顶部的日历图标。所有笔记本共用同一份日历。
 
-| Key | Action |
-|---|---|
-| Alt+1 … Alt+5 (⌥ on Mac/iPad) | Select / Pen / Highlighter / Eraser / Text, also while typing in a text box |
-| V / P / H / E / T | Select / Pen / Highlighter / Eraser / Text (not inside a text box) |
-| Ctrl/⌘+Z, Ctrl/⌘+Shift+Z | Undo / Redo |
-| Ctrl/⌘+C, X, V, D | Copy / Cut / Paste / Duplicate |
-| Arrow keys (Shift: 10×) | Nudge the selection |
-| Delete | Delete selection |
-| Space + drag, middle mouse, wheel | Scroll |
-| Ctrl/⌘ + wheel, trackpad pinch | Zoom |
+1. 点 **＋ Add an item** 或 **⋯ → Edit items**，添加“阅读”等项目并选颜色。
+2. 点日期，再点彩色圆点做标记，或点铅笔写当天的备注。要一次记录多天，先点日历下方的项目名，滑过多个日期，再点项目名结束。
+3. 在 **⋯ → Statistics** 查看次数和间隔，或用 **Export as PDF** 导出月历、备注和统计。
 
-## Roadmap
+移除项目会清除当前所选月份及以后的相关标记，更早月份的记录保留。
 
-1. ✅ Canvas, text, images, pen
-2. ✅ Markdown documents
-3. ✅ Sync between devices through a private GitHub repository, with the app hosted on GitHub Pages
-4. ✅ Windows app that keeps the notes in a folder of files
+## 导出
 
-## License
+| 需要的文件 | 操作 |
+| --- | --- |
+| 一页笔记，含其子页 | 点页面旁的 **⋯ → Export as PDF** 或 **Export with sub-pages (PDF)**。 |
+| 整个分区或笔记本 | 再点当前分区标签选 **Export section (PDF)**，或点笔记本名称选 **Export notebook (PDF)**。 |
+| 文字可选中的单篇文档 | 打开文档，点 **Print / PDF**，在系统打印窗口选择保存为 PDF。 |
+| Markdown 源文件 | 点文档工具栏的 **⤓ .md**。文件保留应用内的图片引用，图片本身不会打包。 |
 
-NeatNotes is free and open source under the [MIT License](LICENSE).
+从菜单导出的 PDF 在设备上生成，完成后点 **Download**，支持分享的设备也可选 **Share / Save to Files**。每张手写页按内容大小输出为一张 PDF 页面，文档按 A4 分页。笔迹保持矢量清晰度，打字和表格会转为图片。
+
+## 多设备同步
+
+只在一台设备上使用时可以跳过。要在电脑和平板之间接着写，需要一个 GitHub 账号和一个**专门存放笔记的私有仓库**。连接后，本机笔记和日历会上传到该仓库。
+
+1. **创建仓库。** 在 GitHub [新建仓库](https://github.com/new)，例如 `inkpad-notes`。可见性选 **Private**，勾选创建 README。请勿把笔记存到公开仓库或本项目的源码仓库。
+2. **创建令牌。** 打开 [GitHub 精细授权令牌设置](https://github.com/settings/personal-access-tokens/new)，填写名称和有效期。在 **Repository access** 选 **Only select repositories**，只选刚建的笔记仓库。在仓库权限中把 **Contents** 设为 **Read and write**，生成并复制令牌。[GitHub 令牌说明](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
+3. **连接第一台设备。** 点 NeatNotes 右上角的同步圆点或页面列表底部的 **Sync is off**。填入 GitHub 用户名、仓库名和访问令牌。仓库名只填 `inkpad-notes` 这样的名称。若分支名不是 `main`，在 **Advanced** 中修改。点 **Connect**。
+4. **在另一台设备确认。** 等第一台显示 **Synced**，再在另一台连接同一个仓库和分支。可以为每台设备单独创建令牌。打开刚写的页面，确认正文和图片都能看到。
+
+令牌和密码一样需要保密。请只在可信设备上配置，不要把令牌放进截图或发给别人。网页版把令牌保存在浏览器中。私有仓库中的笔记没有额外的端到端加密。
+
+## 常见问题
+
+**换了设备，为什么只看到标题？**
+
+页面列表会先到，正文随后分批下载，图片会在查看时加载。保持联网，打开目标页面，在同步设置点 **Sync now**。看到 **not uploaded yet** 时，先回到原设备等待上传完成。
+
+**想停止同步，笔记还在吗？**
+
+在同步设置点 **Turn off**，当前设备和 GitHub 上已有的笔记都会保留。同步也会传递删除操作，重要内容建议另存副本。Windows 用户可在同步设置点 **Show in Explorer**，关闭应用后复制整个笔记文件夹做备份。
+
+**怎样更新？**
+
+展开页面列表。网页版出现 **Update now** 时点它刷新，Windows 版下载好更新后可点 **Restart to update**。多台设备建议一起更新。
+
+### 常用快捷键
+
+Mac 和 iPad 外接键盘用 ⌘ 代替 Ctrl，用 ⌥ 代替 Alt。
+
+| 快捷键 | 操作 |
+| --- | --- |
+| Alt + 1～5 | 依次切换选择、笔、荧光笔、橡皮、文字 |
+| V / P / H / E / T | 在手写页未输入文字时切换上述工具 |
+| Ctrl + Z / Ctrl + Shift + Z | 撤销 / 重做 |
+| Ctrl + C / X / V / D | 在画布上复制 / 剪切 / 粘贴 / 创建副本 |
+| 方向键 / Shift + 方向键 | 微调选区位置 / 加大移动距离 |
+| Ctrl + K | 搜索笔记。焦点在 Markdown 编辑器中时为插入链接 |
+
+---
+
+NeatNotes 免费开源，采用 [MIT 许可证](LICENSE)。开发与本地运行说明见[维护指南](AGENTS.md)。
