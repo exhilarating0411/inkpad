@@ -8,6 +8,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc -b",
+    "android:build": "tsc -b && vite build --mode android",
+    "android:package": "npm run android:build && node android/package.mjs",
     "desktop:build": "tsc -b && vite build --mode desktop",
     "desktop": "npm run desktop:build && electron .",
     "desktop:dev": "electron . --dev",

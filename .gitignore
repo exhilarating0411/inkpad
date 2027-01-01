@@ -4,4 +4,8 @@ dev-dist
 *.local
 *.tsbuildinfo
 dist-desktop
+dist-android
+*.jks
+*.keystore
+*.p12
 release

@@ -3,6 +3,7 @@ import type { ExportRequest } from '../export/plan'
 import { exportPages } from '../export/plan'
 import type { Progress } from '../export/pdf'
 import { Icons } from './icons'
+import { saveAndroidFile } from '../android'
 
 type State = { kind: 'working'; progress: Progress | null } | { kind: 'done'; file: File } | { kind: 'error'; message: string }
 
@@ -41,6 +42,7 @@ export default function ExportDialog({ req, onClose }: { req: ExportRequest; onC
   }
 
   const download = (file: File) => {
+    if (import.meta.env.MODE === 'android') return saveAndroidFile(file)
     const a = document.createElement('a')
     a.href = URL.createObjectURL(file)
     a.download = file.name

@@ -4,7 +4,7 @@
 
 用手写笔画一张图，在旁边贴上照片、打几行字，或者另开一页用 Markdown 整理成文档。NeatNotes 会自动把笔记保存在当前设备上，**无需注册即可开始使用**。
 
-**[打开 NeatNotes](https://exhilarating0411.github.io/inkpad/)**　·　[下载 Windows 版](https://github.com/exhilarating0411/inkpad/releases/latest)　·　[English guide](README.en.md)
+**[打开 NeatNotes](https://exhilarating0411.github.io/inkpad/)**　·　[下载安卓 APK](https://github.com/exhilarating0411/inkpad/releases/download/v1.1.1/NeatNotes-1.1.1.apk)　·　[下载 Windows 版](https://github.com/exhilarating0411/inkpad/releases/latest)　·　[English guide](README.en.md)
 
 [安装](#安装) · [写第一篇笔记](#写第一篇笔记) · [整理与搜索](#整理与搜索) · [日历](#日历) · [导出](#导出) · [多设备同步](#多设备同步) · [常见问题](#常见问题)
 
@@ -14,12 +14,13 @@
 | --- | --- |
 | 电脑浏览器 | 在 Windows、macOS 或 Linux 上[打开网页版](https://exhilarating0411.github.io/inkpad/)，收藏网址即可。 |
 | Windows 桌面版 | 在[最新版本](https://github.com/exhilarating0411/inkpad/releases/latest)的 **Assets** 下下载 `NeatNotes-Setup-版本号.exe` 并运行。首次打开时选择笔记文件夹，默认建议为“文档”下的 `NeatNotes`。 |
-| 安卓手机或平板 | 用 **Chrome** 打开[网页版](https://exhilarating0411.github.io/inkpad/)，点右上角 **⋮ → 安装并创建快捷方式 → 安装**，按提示完成。以后可从主屏幕启动。目前提供可安装的网页应用（PWA），暂无独立 APK。[Chrome 安装说明](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&hl=zh-Hans) |
+| 安卓手机或平板（独立 APK 试用版） | [下载 NeatNotes-1.1.1.apk](https://github.com/exhilarating0411/inkpad/releases/download/v1.1.1/NeatNotes-1.1.1.apk)，打开文件并按系统提示安装。需要 Android 8.0 或更高版本，系统 WebView 或 Chrome 需为 108 及以上版本。首次打开即可离线写笔记。 |
+| 安卓网页版（PWA） | 用 **Chrome** 打开[网页版](https://exhilarating0411.github.io/inkpad/)，点右上角 **⋮ → 安装并创建快捷方式 → 安装**，按提示完成。[Chrome 安装说明](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&hl=zh-Hans) |
 | iPhone 或 iPad | 用 **Safari** 打开[网页版](https://exhilarating0411.github.io/inkpad/)，点 **共享 → 添加到主屏幕**。如果看到“作为网页 App 打开”，请开启后点“添加”。[Apple 安装说明](https://support.apple.com/zh-cn/guide/iphone/iphea86e5236/ios) |
 
-**出门前想离线使用？** 先联网打开一次应用。若笔记来自其他设备，等下载完成，再打开需要的页面，确认图片已显示。可以临时断网重开一次，检查要用的内容。
+**出门前想离线使用？** 网页版需先联网打开一次。若笔记来自其他设备，等下载完成，再打开需要的页面，确认图片已显示。可以临时断网重开一次，检查要用的内容。
 
-> **请留意笔记存放位置。** 网页版的笔记保存在当前浏览器中，清除网站数据可能丢失未同步的内容。Windows 桌面版使用你选定的文件夹。即使在同一台电脑上，两者也不会自动共享笔记。想在两边接着写，请设置[多设备同步](#多设备同步)。
+> **请留意笔记存放位置。** 网页版保存在当前浏览器中，安卓 APK 保存在应用内，Windows 桌面版使用你选定的文件夹。即便在同一设备上，三者的数据也相互独立。换用 APK 前，请先在原设备完成[多设备同步](#多设备同步)，再在 APK 中连接同一笔记仓库。卸载 APK、清除应用或网站数据会丢失对应位置未同步的笔记。
 
 ## 写第一篇笔记
 
@@ -114,7 +115,7 @@
 
 **怎样更新？**
 
-展开页面列表。网页版出现 **Update now** 时点它刷新，Windows 版下载好更新后可点 **Restart to update**。多台设备建议一起更新。
+展开页面列表。网页版出现 **Update now** 时点它刷新，Windows 版下载好更新后可点 **Restart to update**。安卓 APK 暂时需要手动安装同一签名的新版，请直接覆盖安装，保留原应用数据。
 
 ### 常用快捷键
 

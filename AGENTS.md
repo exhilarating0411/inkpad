@@ -2,7 +2,7 @@
 
 本文对应 `v1.1.1`。产品名是 **NeatNotes**，源码仓库是 [exhilarating0411/inkpad](https://github.com/exhilarating0411/inkpad)。改品牌时注意保留 `inkpad:` 存储键前缀和数据库名，以便继续读取已有数据。
 
-NeatNotes 是本地优先的个人笔记应用。Web/PWA 和 Windows Electron 共用一套 React 19 + TypeScript 编辑器，通过 Vite 构建。Yjs 管理可合并的笔记数据，React 状态和浏览器存储管理界面。项目没有自建应用服务器。
+NeatNotes 是本地优先的个人笔记应用。Web/PWA、Windows Electron 和安卓 APK 共用一套 React 19 + TypeScript 编辑器，通过 Vite 构建。Yjs 管理可合并的笔记数据，React 状态和浏览器存储管理界面。项目没有自建应用服务器。
 
 写笔记时，本机负责保存。用户可选用独立的 GitHub 私有仓库合并多台设备的修改。**发布软件和同步笔记是两条独立路径**，部署网站无需笔记令牌，编辑笔记也无需运行 Actions。
 
@@ -57,7 +57,7 @@ workspaceDoc 和页面文档的更新 ──┬─ backend → IndexedDB 或 Ele
 - 画布的 `transact` 用 `stopCapturing()` 划分撤销步骤，再用 `LOCAL` 事务改 `elements` 和 `cells`。文本框和单元格输入走 `TYPING`，由输入控件负责文字撤销。Markdown 通过 CodeMirror 和 `y-codemirror.next` 绑定 Y.Text，有独立撤销管理器。
 - Yjs 更新由持久化层保存。`openPage` 的监听器对本地修改调用 `touchPage` 和 `markDirty`，初始加载及 `REMOTE` 更新跳过这一步。`touchPage` 对更新时间做约 5 秒节流。搜索直接读已打开页，其他页按更新时间缓存，后台写入未打开页时应检查 `forgetPageText`。
 
-## 两种本地存储
+## 本地存储与平台
 
 **浏览器和 PWA** 使用 `y-indexeddb` 保存 `inkpad:<文档名>`，另用 `idb-keyval` 保存图片（`inkpad-images`）和同步记录（`inkpad-sync`）。[storage.ts](src/store/storage.ts) 会请求持久存储，浏览器可以拒绝。离线资源缓存和笔记数据库相互独立。换域名、端口或浏览器配置后，应先检查是否打开了另一个本地数据空间。
 
@@ -66,6 +66,12 @@ workspaceDoc 和页面文档的更新 ──┬─ backend → IndexedDB 或 Ele
 - 用户选择的笔记目录含 `v2/workspace/`、`v2/pages/<id>/` 和 `images/`。文档为一组 Yjs 二进制更新。停笔约 400 ms 写盘，连续修改最多约 2 秒触发一次写入，失败约 5 秒后重试。每份文档累计 40 个已知文件时尝试合并快照。关闭窗口前主进程最多等 5 秒刷新。
 - 默认用户数据目录为 `%AppData%\NeatNotes`。其中 `device/sync` 和 `device/shadows` 保存本机同步进度，`settings.json` 记录文件夹和窗口状态，`secrets.json` 保存经 Electron `safeStorage` 加密的令牌。笔记文件本身没有应用层端到端加密。
 - 换目录从 [SyncSettings](src/components/SyncSettings.tsx) 暂停同步开始。主进程按目标内容提供移动、合并或仅使用目标目录。仅切换会重置设备的同步记录和影子文档。若 GitHub 同步仍开启，远端笔记会再次合入。
+
+**安卓 APK** 由 [MainActivity](android/MainActivity.java) 将安装包内的编辑器资源映射到固定的 `https://appassets.androidplatform.net/index.html`。WebView 使用应用自己的 IndexedDB 和 localStorage，与 Chrome/PWA 隔离。保留包名和来源才能读取旧笔记。卸载或清除数据会删除本机笔记。GitHub 同步沿用 Web 端逻辑和令牌存储，内容安全策略允许连接 GitHub API。
+
+- [android.ts](src/android.ts) 只在安卓构建中监听消息端口和返回键。WebView 只向内置编辑器交付端口。PDF 和 Markdown 经系统文件选择器指定目的地，每次确认写入后再传下一块。插图使用系统图片选择器。
+- 打包使用 JDK 21、Android SDK Platform 36 和 Build Tools 36.0.0。配置 `JAVA_HOME` 与 `ANDROID_HOME`，后者在本机默认指向 `%LOCALAPPDATA%\NeatNotesDev\sdk`。构建与签名见 [package.mjs](android/package.mjs)。首次创建全新应用签名时才运行 `npm run android:build` 和 `node android/package.mjs --init-key`。本机已生成密钥，后续运行 `npm run android:package`。
+- 备份整个签名目录 `%LOCALAPPDATA%\NeatNotesDev\signing`（可用 `NEATNOTES_SIGNING_DIR` 指定目录），其中含私钥和密码，禁止提交、分发或输出内容。更新时沿用签名，提高 [Manifest](android/AndroidManifest.xml) 的 `versionCode`，显示版本来自 package.json。当前安卓包手动分发，不随 Windows 标签自动发布。
 
 ## GitHub 笔记同步
 
@@ -94,7 +100,7 @@ workspaceDoc 和页面文档的更新 ──┬─ backend → IndexedDB 或 Ele
 | [Release Windows app](.github/workflows/release-desktop.yml) | 推送 `v*` 标签。Windows 上检查标签严格等于 `v` 加 `package.json` 的版本，构建桌面资源和 NSIS 安装包。使用工作流的 `GITHUB_TOKEN` 及 `gh` 创建或更新 Release，上传并校验文件大小。 | [Releases](https://github.com/exhilarating0411/inkpad/releases) 应同时有 `NeatNotes-Setup-<版本>.exe`、同名 `.exe.blockmap` 和 `latest.yml`。 |
 
 - Web 由 [vite.config.ts](vite.config.ts) 写入构建时间和 `GITHUB_SHA` 前七位，本地默认为 `dev`。[version.ts](src/version.ts) 对比线上版本并处理 PWA 更新。`base: './'` 适配 Pages 子路径。
-- Windows 发布前同步更新 [package.json](package.json) 和锁文件，确认目标提交，再推送对应的新版本标签。只推 `main` 不会发布安装包。已打包应用通过 `electron-updater` 检查 Release，失败时查看用户数据目录下的 `logs/updater.log`。目前仅配置 Windows 安装包，其他平台使用浏览器或 PWA。
+- Windows 发布前同步更新 [package.json](package.json) 和锁文件，确认目标提交，再推送对应的新版本标签。只推 `main` 不会发布安装包。已打包应用通过 `electron-updater` 检查 Release，失败时查看用户数据目录下的 `logs/updater.log`。
 
 ## 修改与验证
 
@@ -119,6 +125,7 @@ workspaceDoc 和页面文档的更新 ──┬─ backend → IndexedDB 或 Ele
 | `npm run desktop:build`、`npm run desktop` | 前者生成不含 PWA 的 `dist-desktop/`，后者重新构建并启动 Electron。 |
 | `npx vite --port 5199 --strictPort` | 保持运行，在另一终端执行 `npm run desktop:dev`。Electron 开发地址固定为 5199。 |
 | `npm run desktop:package` | 在 `release/` 生成 Windows 安装包，参数为 `--publish never`，不会上传。 |
+| `npm run android:build`、`npm run android:package` | 前者生成无 PWA 的 `dist-android/`，后者重新构建、签名并校验 `release/NeatNotes-版本号.apk`。 |
 
 ### 按改动选做回归
 
@@ -129,3 +136,4 @@ workspaceDoc 和页面文档的更新 ──┬─ backend → IndexedDB 或 Ele
 3. **文档与日历**　在分栏里插公式、任务和图片，预览勾选后检查源码、重开和打印。跨月标记后移除项目，核对历史、统计和日历 PDF。
 4. **同步**　用独立测试数据模拟断网编辑、同表不同格并发、提交被抢先和中途关闭。确认恢复后两端内容一致，未上传标记正确。测试入口 `inkpad:test-api` 可指向模拟服务，配合假令牌使用。
 5. **桌面**　可将 `NEATNOTES_USER_DATA` 和 `NEATNOTES_FOLDER` 分别指向两个独立的临时目录，隔离设备状态与笔记。验证关闭重开、外部文件到达和切换目录。修改主进程或预加载脚本后，另跑 `node --check electron/main.cjs` 和 `node --check electron/preload.cjs`。
+6. **安卓**　在隔离模拟器上测试飞行模式首次打开、横竖屏切换、手写及插图后重开、键盘和返回键、保存 PDF 和 Markdown、打印返回，以及同签名覆盖安装后原有数据是否保留。

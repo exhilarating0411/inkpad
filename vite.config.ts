@@ -9,12 +9,14 @@ const version = { commit: (process.env.GITHUB_SHA ?? 'dev').slice(0, 7), built: 
 
 // base './' keeps every asset path relative, so the same build works on
 // GitHub Pages (https://user.github.io/repo/) and on a local server.
-// `--mode desktop` builds the page for the NeatNotes Windows app (electron/):
-// into dist-desktop, without the offline cache the website needs.
+// Installed apps ship their own assets and do not use the website's service worker.
 export default defineConfig(({ mode }) => ({
   base: './',
-  build: mode === 'desktop' ? { outDir: 'dist-desktop' } : undefined,
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  build: mode === 'android' ? { outDir: 'dist-android', target: 'chrome108' }
+    : mode === 'desktop' ? { outDir: 'dist-desktop' } : undefined,
+  define: {
+    __APP_VERSION__: JSON.stringify(mode === 'android' ? { ...version, android: process.env.npm_package_version } : version),
+  },
   plugins: [
     react(),
     // the same version as a file, so an open app can see whether a newer one is online
@@ -25,7 +27,7 @@ export default defineConfig(({ mode }) => ({
       },
     },
     VitePWA({
-      disable: mode === 'desktop',
+      disable: mode === 'desktop' || mode === 'android',
       registerType: 'autoUpdate',
       // math fonts too, so formulas render offline
       workbox: { globPatterns: ['**/*.{js,css,html,png,svg,woff2}'] },

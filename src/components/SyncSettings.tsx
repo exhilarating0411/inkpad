@@ -107,6 +107,9 @@ export default function SyncSettings({ state, onClose }: { state: SyncState; onC
 /** How much this device stores, and whether the browser may clear it. */
 function DeviceStorage() {
   if (desktop) return <NotesFolder />
+  if (import.meta.env.MODE === 'android') {
+    return <p className="storage-line">Saved in this Android app. Sync before clearing app data or uninstalling.</p>
+  }
   return <BrowserStorage />
 }
 

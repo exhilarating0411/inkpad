@@ -4,18 +4,19 @@
 
 Write by hand, annotate a photo, add text and tables, or turn your notes into a Markdown document. NeatNotes saves your work on this device automatically. You can start without an account.
 
-**[Open NeatNotes](https://exhilarating0411.github.io/inkpad/)** · [Download for Windows](https://github.com/exhilarating0411/inkpad/releases/latest) · [中文指南](README.md)
+**[Open NeatNotes](https://exhilarating0411.github.io/inkpad/)** · [Download Android APK](https://github.com/exhilarating0411/inkpad/releases/download/v1.1.1/NeatNotes-1.1.1.apk) · [Download for Windows](https://github.com/exhilarating0411/inkpad/releases/latest) · [中文指南](README.md)
 
 ## Choose your device
 
 - **Web** — Open [NeatNotes](https://exhilarating0411.github.io/inkpad/) in your browser and bookmark it.
 - **Windows** — Under **Assets** on the [latest release](https://github.com/exhilarating0411/inkpad/releases/latest), download and run `NeatNotes-Setup-x.y.z.exe`. On first launch, choose a folder for your notes. The suggested location is `Documents\NeatNotes`. To use an existing NeatNotes desktop folder, select it here.
-- **Android** — Open the site in Chrome. In the **⋮** menu, choose the option to install the web app and follow the prompts. Launch it from your home screen. There is no separate APK yet. [Chrome installation help](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&hl=en)
+- **Android APK preview** — [Download NeatNotes-1.1.1.apk](https://github.com/exhilarating0411/inkpad/releases/download/v1.1.1/NeatNotes-1.1.1.apk), open the file and follow the installation prompts. Use Android 8.0 or later with an up-to-date Android System WebView or Chrome (108+). You can take notes offline from the first launch.
+- **Android web app** — Open the site in Chrome. In the **⋮** menu, choose the option to install the web app and follow the prompts. [Chrome installation help](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&hl=en)
 - **iPhone and iPad** — Open the site in Safari. Choose **Share → Add to Home Screen**, enable **Open as Web App** if offered, then tap **Add**. [Apple installation help](https://support.apple.com/guide/iphone/iphea86e5236/ios)
 
-**Going offline?** Open the app online first. Wait for synced pages to download, then open the pages you'll need so their pictures can load. Try reopening them offline before leaving.
+**Going offline?** Open the web app online once if you use it. Wait for synced pages to download, then open the pages you'll need so their pictures can load. Try reopening them offline before leaving.
 
-> The web app stores notes in your browser. Clearing site data can erase unsynced work. The Windows app uses your chosen folder. To share notes between the browser and Windows app, even on the same computer, [set up sync](#sync-between-devices).
+> The web app stores notes in your browser, the Android APK in its own app data, and Windows in your chosen folder. Before switching to the APK, [sync your notes](#sync-between-devices) and connect the same repository in the APK. Uninstalling the APK or clearing app or site data can erase unsynced work.
 
 ## Write your first note
 
@@ -94,7 +95,7 @@ Keep tokens private. The web app saves the token in your browser. Only connect o
 
 - **Only page titles arrived.** Page contents download in batches and pictures load as needed. Stay online and open the page. Tap **Sync now** in sync settings. If the first device shows **not uploaded yet**, let it finish uploading.
 - **Stop syncing.** Choose **Turn off** in sync settings. Your local notes and the copy on GitHub remain. For a separate Windows backup, use **Show in Explorer**, close NeatNotes and copy the entire notes folder. Use **Change…** in sync settings to move or switch folders.
-- **Update the app.** Open the page list and look for **Update now** on the web or **Restart to update** on Windows. Keep all devices up to date so they can display the same features.
+- **Update the app.** Open the page list and look for **Update now** on the web or **Restart to update** on Windows. On Android install the newer APK signed with the same key over the existing app. Keep the current app installed to preserve your data.
 
 ## Keyboard shortcuts
 

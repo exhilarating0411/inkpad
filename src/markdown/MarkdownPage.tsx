@@ -12,6 +12,7 @@ import { imageUrl, storeImage } from '../store/images'
 import { IMG_SCHEME, renderMarkdown, toggleTask } from './render'
 import { md } from './commands'
 import { Icons } from '../components/icons'
+import { printDocument, saveAndroidFile } from '../android'
 
 type Mode = 'edit' | 'split' | 'preview'
 
@@ -181,9 +182,11 @@ export default function MarkdownPage({ pageId, title }: { pageId: string; title:
 
   const exportMd = () => {
     const blob = new Blob([ytext.toString()], { type: 'text/markdown' })
+    const name = `${(title || 'document').replace(/[\\/:*?"<>|]+/g, '_')}.md`
+    if (import.meta.env.MODE === 'android') return saveAndroidFile(new File([blob], name, { type: blob.type }))
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `${(title || 'document').replace(/[\\/:*?"<>|]+/g, '_')}.md`
+    a.download = name
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
@@ -248,7 +251,7 @@ export default function MarkdownPage({ pageId, title }: { pageId: string; title:
         </div>
         <div className="group">
           <B label="⤓ .md" title="Download as Markdown file" onClick={exportMd} />
-          <B label="Print / PDF" title="Print or save as PDF" onClick={() => window.print()} />
+          <B label="Print / PDF" title="Print or save as PDF" onClick={printDocument} />
         </div>
       </div>
       <div className="md-body">
